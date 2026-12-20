@@ -77,14 +77,20 @@
     frame = null;
     const job = pending;
     if (!job || job.generation !== generation || job.mode !== currentMode) return;
-    if (pointers.size || document.hidden) return;
-    // This hook only finishes already-committed keyboard visuals. It refuses
-    // an open editor or held navigation; it never submits or changes a value.
-    const keyboardReady = typeof window.__settleCalcKbForModeSwitch === 'function'
-      ? window.__settleCalcKbForModeSwitch() : !keyboardMotionActive();
-    if (!keyboardReady) {
-      schedule();
-      return;
+    if (document.hidden) return;
+    if (pointers.size) {
+      // A pinned version bar stays under the pointer as the destination scrolls.
+      // The keyboard owns any deferred close; do not force it during a press.
+      const header = pointers.size === 1 && pointers.values().next().value.versionBar?.closest('.sticky-top');
+      if (!header || getComputedStyle(header).position !== 'sticky' ||
+          byId('calcKb')?.classList.contains('show')) return;
+    } else {
+      const keyboardReady = typeof window.__settleCalcKbForModeSwitch === 'function'
+        ? window.__settleCalcKbForModeSwitch() : !keyboardMotionActive();
+      if (!keyboardReady) {
+        schedule();
+        return;
+      }
     }
     if (views[currentMode].flowOpen && typeof window.autoFitFlowNumbers === 'function') window.autoFitFlowNumbers();
     if (typeof window.__fitDashLabels === 'function') window.__fitDashLabels();
@@ -111,8 +117,7 @@
     if (typeof window.__syncInteractiveRegions === 'function') window.__syncInteractiveRegions();
     if (typeof window.refreshPartyWanDisplays === 'function') window.refreshPartyWanDisplays();
     pending = { generation, mode: currentMode, scrollY: state.scrollY };
-    // Resolve section height now even during a held navigation gesture. Only
-    // the scroll is deferred until release, to keep the pressed control stable.
+    // Resolve section height even if a moving header needs to wait for release.
     document.documentElement.getBoundingClientRect();
     restoreWhenSettled();
   }
@@ -126,7 +131,7 @@
     if (event.button !== 0) return;
     const target = elementTarget(event);
     pointers.set(event.pointerId, { x: event.clientX, y: event.clientY,
-      versionDrag: !!target?.closest('.ver-switch') });
+      versionBar: target?.closest('.ver-switch') });
     if (!isOtherModeControl(target)) yieldToUser();
   }, true);
 
@@ -142,11 +147,10 @@
       return;
     }
     const start = pointers.get(event.pointerId);
-    if (!start || !pending) return;
-    const dx = Math.abs(event.clientX - start.x), dy = Math.abs(event.clientY - start.y);
-    // Horizontal dragging on the version bar may visit both modes before release.
-    // A vertical gesture belongs to the user's scrolling instead.
-    if ((!start.versionDrag && Math.max(dx, dy) > 8) || (dy > 8 && dy > dx)) yieldToUser();
+    // Moving off the bar after a switch is still the same gesture. Never accept
+    // the previous mode's Y while waiting for a moving header to settle.
+    if (!start || !pending || start.versionBar) return;
+    if (Math.max(Math.abs(event.clientX - start.x), Math.abs(event.clientY - start.y)) > 8) yieldToUser();
   }, true);
 
   window.addEventListener('wheel', yieldToUser, { capture: true, passive: true });

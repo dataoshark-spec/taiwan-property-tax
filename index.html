@@ -71,17 +71,17 @@
 })();
 </script>
 <!-- PWA -->
-<link rel="manifest" href="manifest.json?v=2026.11.18B-ui">
-<link rel="icon" type="image/png" sizes="192x192" href="icon-192.png?v=2026.11.18B-ui">
+<link rel="manifest" href="manifest.json?v=2026.12.20A-ui">
+<link rel="icon" type="image/png" sizes="192x192" href="icon-192.png?v=2026.12.20A-ui">
 <!-- iOS -->
-<link rel="apple-touch-icon" href="icon-180.png?v=2026.11.18B-ui">
+<link rel="apple-touch-icon" href="icon-180.png?v=2026.12.20A-ui">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="房地合一">
 <style>
   * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
   html, body { margin: 0; padding: 0; }
-  html { scrollbar-gutter: stable both-edges; }
+  html { scrollbar-gutter: stable; }
   /* 觸控裝置關閉整頁邊緣拉伸與回彈，保留正常捲動及原有手勢。 */
   @media (pointer: coarse) {
     html { overscroll-behavior: none; }
@@ -835,6 +835,12 @@
     background: transparent;
   }
   .dash-display .dash-input-suffix { color: #888; }
+  @media (max-width: 379px) {
+    input.dash-input.unit-centered + .dash-input-suffix {
+      right: 3px;
+      font-size: 10px;
+    }
+  }
 
   /* === 每格輸入框下的小附註框(視覺與主格子分開,只是參考資訊)=== */
   .dash-subnote {
@@ -966,6 +972,10 @@
   .rate-sheet-option.selected {
     border-color: #1F2F2A;
     background: #1F2F2A;
+  }
+  .rate-sheet-option.candidate {
+    outline: 2px solid #168064;
+    outline-offset: 1px;
   }
   .rate-sheet-option .rate-num {
     font-size: 18px;
@@ -3658,7 +3668,7 @@ body.is-preview .agency-tax-trigger:focus-visible:not(.agency-tax-quiet-focus) >
 
   <div class="footer">
     本工具僅供試算參考,實際稅額以國稅局核定為準<br>
-    <span id="appVersion">房地合一 · 更新日 2026.11.18B</span>
+    <span id="appVersion">房地合一 · 更新日 2026.12.20A</span>
   </div>
 </div>
 </div><!-- /.app-shell -->
@@ -3765,9 +3775,9 @@ body.is-preview .agency-tax-trigger:focus-visible:not(.agency-tax-quiet-focus) >
   </div>
 </dialog>
 
-<script src="./storage.js?v=2026.11.18B-ui"></script>
-<script src="./precision.js?v=2026.11.18B-ui"></script>
-<script src="./view-state.js?v=2026.11.18B-ui"></script>
+<script src="./storage.js?v=2026.12.20A-ui"></script>
+<script src="./precision.js?v=2026.12.20A-ui"></script>
+<script src="./view-state.js?v=2026.12.20A-ui"></script>
 <script>
 /* Independent per-mode agency-tax preferences. */
 (function (global) {
@@ -4340,6 +4350,7 @@ const casePersistence = (() => {
   const copy = value => JSON.parse(JSON.stringify(value));
   let store, view, started = false, applying = false, refreshPending = false;
   let refreshQueued = false, localOnly = false, localRevision = 0;
+  let tierOnlyRefresh = false;
 
   function temporaryState() {
     // No readable baseline: use empty inputs and factory fee defaults in memory.
@@ -4486,6 +4497,17 @@ const casePersistence = (() => {
     applying = true;
     try {
       const previous = view;
+      // 不讓尚未確認的選單覆蓋另一分頁剛選的級距或剛清空的案件。
+      const sheet = $('rateSheet');
+      if (previous && sheet?.classList.contains('show')) {
+        const mode = currentVerKey();
+        const key = fieldKey(mode, RATE_SELECT_ID[mode]);
+        if (getEpoch(previous, mode) !== getEpoch(state, mode) ||
+            JSON.stringify(previous.cells[key].rev) !== JSON.stringify(state.cells[key].rev)) {
+          sheet.dispatchEvent(new Event('tierinvalidated'));
+          fail();
+        }
+      }
       view = state;
       applySettings(state);
       modes.forEach(mode => {
@@ -4508,14 +4530,17 @@ const casePersistence = (() => {
   function editing() { return document.getElementById('calcKb')?.classList.contains('show'); }
   function refresh() {
     if (!started || applying || localOnly) return;
-    if (editing()) { refreshPending = true; return; }
+    if (editing()) { refreshPending = true; tierOnlyRefresh = false; return; }
     const latest = readFresh();
     if (localOnly) return; // Do not overwrite the current page after a storage fault.
-    apply(latest);
+    // 級距 change 已更新當前畫面。仍讀回完整資料，其他欄位或版本有變動就照常同步。
+    if (!tierOnlyRefresh || JSON.stringify(latest.cells) !== JSON.stringify(view.cells)) apply(latest);
+    tierOnlyRefresh = false;
     refreshPending = false;
   }
-  function scheduleRefresh() {
+  function scheduleRefresh(tierOnly = false) {
     if (localOnly) return;
+    tierOnlyRefresh = tierOnly === true && !refreshPending;
     refreshPending = true;
     if (refreshQueued) return;
     refreshQueued = true;
@@ -4526,7 +4551,7 @@ const casePersistence = (() => {
     ids.forEach(id => { const key = fieldKey(mode, id); result[key] = view.cells[key].rev; });
     return result;
   }
-  function save(mode, patch, guards) {
+  function save(mode, patch, guards, tierOnly = false) {
     if (localOnly) return saveTemporary(patch);
     try {
       const result = store.commit(patch, guards);
@@ -4535,7 +4560,7 @@ const casePersistence = (() => {
       // Advance the visible baseline only for fields this page actually changed.
       // Remote fields stay on their visible revision until the UI can refresh.
       Object.keys(patch).forEach(key => { view.cells[key] = copy(next.cells[key]); });
-      scheduleRefresh();
+      scheduleRefresh(tierOnly);
       return true;
     } catch (error) {
       useTemporaryState();
@@ -4578,7 +4603,10 @@ const casePersistence = (() => {
         }
       }
     }
-    save(mode, patch, guards);
+    // 首次選級距可能一併回填費用，來源與畫面不同時須完整套用讀回結果。
+    const tierOnly = el.id === RATE_SELECT_ID[mode] && Object.keys(guards).every(key =>
+      JSON.stringify(guards[key]) === JSON.stringify(view.cells[key].rev));
+    save(mode, patch, guards, tierOnly);
   }
   function commitLock(id) {
     const mode = modeOf(id);
@@ -6102,7 +6130,17 @@ document.querySelectorAll('.tab-btn[data-tab]').forEach(btn => {
   }, { passive: true });
 })('tabPanels', '.tab-btn[data-tab="{tab}"]', ['sell','buy','other']);
 
-// === 自訂級距選單(取代醜醜的系統 select)===
+// 支援系統返回手勢的瀏覽器，先關閉目前的浮層，不新增瀏覽歷史。
+function watchDismiss(callback) {
+  if (typeof window.CloseWatcher !== 'function') return null;
+  try {
+    const watcher = new window.CloseWatcher();
+    watcher.addEventListener('close', callback, { once: true });
+    return watcher;
+  } catch (_) { return null; }
+}
+
+// === 自訂級距選單 ===
 // 成屋 / 預售 共用同一個彈窗;依當前版本決定操作哪個 select、是否顯示 10% 選項
 (function() {
   const sheet = $('rateSheet');
@@ -6114,6 +6152,12 @@ document.querySelectorAll('.tab-btn[data-tab]').forEach(btn => {
   let bannerWasInert = false;
   let returnFocus = null, shellWasInert = false;
   let pendingClose = null, openGeneration = 0;
+  let highlighted = null, sheetWatcher = null;
+
+  function clearHighlight() {
+    if (highlighted) highlighted.classList.remove('candidate');
+    highlighted = null;
+  }
 
   opts.forEach((o, index) => {
     o.id = 'rateOption' + index;
@@ -6164,10 +6208,12 @@ document.querySelectorAll('.tab-btn[data-tab]').forEach(btn => {
     cancelPendingClose();
     const wasOpen = sheet.classList.contains('show');
     if (!wasOpen) {
+      sheetWatcher = watchDismiss(close);
       returnFocus = origin || (isPreview() ? $('pRateOpenBtn') : $('rateOpenBtn'));
       shellWasInert = appShell ? appShell.inert : false;
       bannerWasInert = installBanner ? installBanner.inert : false;
     }
+    clearHighlight();
     syncSelected();
     sheet.inert = false;
     sheet.setAttribute('aria-hidden', 'false');
@@ -6180,6 +6226,9 @@ document.querySelectorAll('.tab-btn[data-tab]').forEach(btn => {
   function close() {
     cancelPendingClose();
     if (!sheet.classList.contains('show')) return;
+    sheetWatcher?.destroy();
+    sheetWatcher = null;
+    clearHighlight();
     mask.classList.remove('show');
     sheet.classList.remove('show');
     sheet.inert = true;
@@ -6213,8 +6262,9 @@ document.querySelectorAll('.tab-btn[data-tab]').forEach(btn => {
     pRateBtn.addEventListener('click', () => open(pRateBtn));
   }
 
-  // 點遮罩關閉；上下鍵已套用的選擇不撤銷。
+  // 上下鍵只移動焦點。點遮罩、返回或 Escape 時捨棄未確認的選擇。
   mask.addEventListener('click', close);
+  sheet.addEventListener('tierinvalidated', close);
 
   // 寫回「當前版本」的 select,並觸發對應的重算
   function applyOption(o) {
@@ -6222,12 +6272,10 @@ document.querySelectorAll('.tab-btn[data-tab]').forEach(btn => {
     if (!select || !o) return false;
     // 預售模式點到(被隱藏的)10% 不處理
     if (isPreview() && o.dataset.value === '0.10') return false;
-    select.value = o.dataset.value;
-    select.dispatchEvent(new Event('change', { bubbles: true }));
-    // 預售的 select change 不一定有綁 calc,直接補呼叫
-    if (isPreview()) {
-      if (typeof window.calcPresale === 'function') window.calcPresale();
-      
+    clearHighlight();
+    if (select.value !== o.dataset.value) {
+      select.value = o.dataset.value;
+      select.dispatchEvent(new Event('change', { bubbles: true }));
     }
     syncSelected();
     return true;
@@ -6241,17 +6289,20 @@ document.querySelectorAll('.tab-btn[data-tab]').forEach(btn => {
   function moveSelection(delta) {
     const list = visibleOpts();
     if (!list.length) return;
-    let i = list.findIndex(o => o.classList.contains('selected'));
+    let i = highlighted ? list.indexOf(highlighted) : list.findIndex(o => o.classList.contains('selected'));
     if (i < 0) i = 0;
     else i = Math.max(0, Math.min(list.length - 1, i + delta));
-    applyOption(list[i]);
+    clearHighlight();
+    highlighted = list[i];
+    highlighted.classList.add('candidate');
+    listbox.setAttribute('aria-activedescendant', highlighted.id);
     try { list[i].scrollIntoView({ block: 'nearest' }); } catch (_) {}
   }
 
   // 點選項 → 套用並關閉
   opts.forEach(o => {
     o.addEventListener('click', () => {
-      if (applyOption(o)) scheduleClose();
+      if (pendingClose === null && applyOption(o)) scheduleClose();
     });
   });
 
@@ -6268,12 +6319,12 @@ document.querySelectorAll('.tab-btn[data-tab]').forEach(btn => {
       focusWithoutScroll(listbox);
       return;
     }
+    if (pendingClose !== null) return;
     if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
-      cancelPendingClose();
       moveSelection(e.key === 'ArrowDown' ? 1 : -1);
       return;
     }
-    // Escape only closes. Enter/Space keeps the current selection and closes.
+    if (e.key !== 'Escape' && highlighted) applyOption(highlighted);
     close();
   }, true);
 
@@ -6936,12 +6987,13 @@ document.querySelectorAll('.tab-btn[data-tab]').forEach(btn => {
       document.body.classList.add('is-preview');
       // 觸發預售計算(會自動 render 公式流程 + 三方明細)
       if (typeof calcPresale === 'function') calcPresale();
-      if (typeof __fitDashLabels === 'function') setTimeout(__fitDashLabels, 50);
-      if (typeof __fitSafetyValues === 'function') setTimeout(__fitSafetyValues, 60);
     } else {
       document.body.classList.remove('is-preview');
       // 切回成屋時,重新 render 成屋的公式流程 + 三方明細
       if (typeof calc === 'function') calc();
+    }
+    // 切版時交給 afterSwitch 在回位前量測一次，初始化仍保留延後量測。
+    if (!viewTicket) {
       if (typeof __fitDashLabels === 'function') setTimeout(__fitDashLabels, 50);
       if (typeof __fitSafetyValues === 'function') setTimeout(__fitSafetyValues, 60);
     }
@@ -7350,6 +7402,8 @@ function handleFirstInput(verKey, sourceId, keepCostCleared = false) {
     clearSnapshots[verKey] = null;
     initialClearState[verKey] = false;
     if (verKey === currentVerKey()) resetClearBtn();
+    // 級距的 change 監聽器會在捕獲階段結束後，以回填完成的資料重算。
+    if (sourceId === RATE_SELECT_ID[verKey]) return;
     // 回填後立即重算,讓回填的預設值反映到畫面
     if (verKey === 'preview') {
       if (typeof window.calcPresale === 'function') window.calcPresale();
@@ -7532,6 +7586,21 @@ if ('serviceWorker' in navigator && location.protocol === 'https:') {
 }
 
 /* ===== 自訂計算機鍵盤 ===== */
+// 僅讀取使用者貼上事件提供的文字，整筆驗證後才取代草稿。
+function calcPasteText(event) {
+  let text = (event.clipboardData?.getData('text/plain') || '').trim();
+  if (!text || text.length > FWDecimalInput.limits.expressionLength) return null;
+  text = text.replace(/×/g,'*').replace(/÷/g,'/').replace(/−/g,'-');
+  if (text.includes(',')) {
+    if (!/^[+-]?\d{1,3}(?:,\d{3})+(?:\.\d+)?$/.test(text)) return null;
+    text = text.replace(/,/g, '');
+  }
+  // 不讓貼入的不完整算式、跨欄數字或片段直接送進計算機。
+  if (!/^[0-9.+*/()\-]+$/.test(text) || /[+\-*/.]$/.test(text) ||
+      !FWDecimalInput.evaluate(text).ok) return null;
+  return text;
+}
+
 (function(){
   const kb       = document.getElementById('calcKb');
   const backdrop = document.getElementById('calcKbBackdrop');
@@ -7544,6 +7613,15 @@ if ('serviceWorker' in navigator && location.protocol === 'https:') {
   let targetInput = null;   // 目前編輯的欄位
   let _kbEditEpoch = 0;      // 同一欄重新開啟也屬於新的編輯，不沿用舊按壓。
   let expr = '';            // 目前輸入的數字字串
+  let replaceNext = false;
+  function deselectDraft(){
+    if (!replaceNext) return;
+    replaceNext = false;
+    if (targetInput && document.activeElement === targetInput) {
+      targetInput.setSelectionRange(targetInput.value.length, targetInput.value.length);
+      targetInput.blur();
+    }
+  }
   let touched = false;      // 本次開鍵盤後使用者是否實際編輯過(含按 C/退格清空);用來區分「點進來沒動」與「刻意清空」
 
   let draftSnapshot = null;
@@ -7631,20 +7709,26 @@ if ('serviceWorker' in navigator && location.protocol === 'https:') {
     else input.style.removeProperty('--ck-error-font');
     inputError = null;
   }
-  function rejectInvalidInput(){
+  function rejectInvalidInput(blockDraft=false){
     if (!targetInput) return false;
+    deselectDraft();
     clearInputError();
     const input = targetInput;
-    expr = ''; touched = true;
-    dispatchCommittedValue(input, '', true, true);
+    expr = '';
+    // 不支援的字元只擋本次草稿；不可將 1e3 當作 13，也不可覆寫已存值。
+    if (blockDraft) input.value = '';
+    else {
+      touched = true;
+      dispatchCommittedValue(input, '', true, true);
+    }
     inputError = {
-      input,
+      input, blockDraft,
       placeholder:input.getAttribute('placeholder'),
       ariaInvalid:input.getAttribute('aria-invalid'),
       errorFont:input.style.getPropertyValue('--ck-error-font'),
       timer:null
     };
-    input.setAttribute('placeholder', '輸入異常');
+    input.setAttribute('placeholder', blockDraft ? '按C重填' : '輸入異常');
     input.setAttribute('aria-invalid', 'true');
     input.style.setProperty('--ck-error-font', Math.max(10, Math.min(14, Math.floor((input.clientWidth - 8) / 4))) + 'px');
     input.classList.add('ck-input-error');
@@ -7844,7 +7928,10 @@ if ('serviceWorker' in navigator && location.protocol === 'https:') {
     kbCloseFrame = null;
     stickyHeader.style.removeProperty("transform");
   }
+  let kbWatcher = null;
   function startKbCloseMotion(){
+    kbWatcher?.destroy();
+    kbWatcher = null;
     stopFieldVisibility();
     cancelKbCloseMotion();
     const generation = kbCloseGeneration;
@@ -7974,6 +8061,7 @@ if ('serviceWorker' in navigator && location.protocol === 'https:') {
     }
     kb.inert = false;
     kb.classList.add('show');
+    if (!kbWatcher) kbWatcher = watchDismiss(() => cancelKb({ restoreFocus: true }));
     // 頁面底部補上鍵盤高度的空白,讓最底部的欄位也有空間捲到鍵盤上方
     document.body.style.paddingBottom = ((kb.offsetHeight || 360) + 40) + 'px';
     if (input.id === 'pt_loan_rate') window.__fitLoanInput(false);
@@ -8022,6 +8110,8 @@ if ('serviceWorker' in navigator && location.protocol === 'https:') {
   // 把目前 expr 算好寫回欄位,並觸發計算流程
   function commitToField(){
     if (!targetInput) return;
+    if (inputError?.blockDraft) return false;
+    deselectDraft();
     let finalVal;
     if (expr.trim() === '') {
       // 區分兩種「空」:touched=false 是點進來沒動 → 還原原值;
@@ -8097,6 +8187,7 @@ if ('serviceWorker' in navigator && location.protocol === 'https:') {
     const focusId = targetInput?.id;
     cancelPendingUnlockOpen();
     if (!kb.classList.contains('show')) return;
+    deselectDraft();
     clearInputError();
     if (targetInput) {
       const origType = targetInput.dataset.ckOrigType || 'number';
@@ -8171,6 +8262,14 @@ if ('serviceWorker' in navigator && location.protocol === 'https:') {
     cancelPendingUnlockOpen();
     if (k === 'swap'){ toggleOps(); return; }   // 運算鍵左右切換(不算編輯內容)
     if (k === 'done'){ closeKb({restoreFocus:true}); return; }      // 完成(不算編輯內容)
+    // 全選後按二元運算鍵仍以原數值為左項，空白時不動原值。
+    if (['+','*','/'].includes(k)) {
+      if (!expr) return;
+      deselectDraft();
+    }
+    if (inputError?.blockDraft && (k === '=' || (!replaceNext && k !== 'C' && k !== 'back'))) return;
+    if (replaceNext && k !== '=') expr = '';
+    deselectDraft();
     clearInputError();
     if (targetInput && targetInput.id === 'pt_loan_rate') window.__clearLoanInputWarning();
     touched = true;   // 以下任一鍵都代表使用者實際編輯(含 C / 退格 清空)
@@ -8183,7 +8282,7 @@ if ('serviceWorker' in navigator && location.protocol === 'https:') {
       if (v !== null) expr = precise ? precise.text : fmtNum(v);
     }
     else if (k === '.'){
-      const currentOperand = expr.split(/[+*/-]/).pop();
+      const currentOperand = expr.split(/[+*/()-]/).pop();
       if (!currentOperand.includes('.')) expr += (currentOperand === '' ? '0.' : '.');
     }
     else if (k === '+' || k === '-' || k === '*' || k === '/'){
@@ -8490,7 +8589,7 @@ if ('serviceWorker' in navigator && location.protocol === 'https:') {
     if (k === '-' || code === 'NumpadSubtract') return { action: 'press', k: '-' };
     if (k === '*' || code === 'NumpadMultiply') return { action: 'press', k: '*' };
     if (k === '/' || code === 'NumpadDivide') return { action: 'press', k: '/' };
-    if (/^[0-9]$/.test(k)) return { action: 'press', k: k };
+    if (/^[0-9()]$/.test(k)) return { action: 'press', k: k };
     // 少數環境 Numpad 只給 code
     if (/^Numpad([0-9])$/.test(code)) return { action: 'press', k: code.slice(-1) };
     return null;
@@ -8507,6 +8606,20 @@ if ('serviceWorker' in navigator && location.protocol === 'https:') {
     return btn;
   }
   const physPressed = new Map(); // code → button
+  document.addEventListener('paste', event => {
+    if (!kb.classList.contains('show') || !targetInput || event.defaultPrevented) return;
+    event.preventDefault();
+    event.stopPropagation();
+    const text = calcPasteText(event);
+    if (text === null) { rejectInvalidInput(true); return; }
+    cancelPendingUnlockOpen();
+    deselectDraft();
+    clearInputError();
+    if (targetInput.id === 'pt_loan_rate') window.__clearLoanInputWarning();
+    expr = text;
+    touched = true;
+    refreshField();
+  });
   // Tab 切換會在欄位清單定義後掛上(見下方 switchKbField)
   let switchKbField = null;
   document.addEventListener('keydown', (e) => {
@@ -8522,12 +8635,33 @@ if ('serviceWorker' in navigator && location.protocol === 'https:') {
       switchKbField(e.shiftKey ? -1 : 1);
       return;
     }
+    if ((e.ctrlKey || e.metaKey) && !e.altKey && e.key.toLowerCase() === 'a') {
+      e.preventDefault();
+      e.stopPropagation();
+      replaceNext = true;
+      if (targetInput && targetInput.value) {
+        restoreKbFieldFocus(targetInput.id);
+        targetInput.select();
+      }
+      return;
+    }
     const mapped = mapPhysicalKey(e);
-    if (!mapped) return;
+    if (!mapped) {
+      if (!e.ctrlKey && !e.metaKey && !e.altKey && Array.from(e.key).length === 1) {
+        e.preventDefault();
+        e.stopPropagation();
+        if (!inputError?.blockDraft || replaceNext) rejectInvalidInput(true);
+      }
+      return;
+    }
     e.preventDefault();
     e.stopPropagation();
     if (mapped.action === 'cancel') {
       cancelKb({restoreFocus:true});
+      return;
+    }
+    if (mapped.k === '.' && !replaceNext && expr.split(/[+*/()-]/).pop().includes('.')) {
+      rejectInvalidInput(true);
       return;
     }
     // 長按重複輸入(數字/退格)允許;首次才閃燈,避免狂閃
@@ -9083,8 +9217,17 @@ if ('serviceWorker' in navigator && location.protocol === 'https:') {
     layoutEditor();
     quietFocus(input);
   }
+  const invalidDraftMessage = '輸入格式有誤，請按 C 重填';
+  function blockEditorDraft() {
+    editor.text = '';
+    editor.blockDraft = true;
+    editor.replaceNext = false;
+    renderExpression();
+    showError(invalidDraftMessage);
+  }
   function evaluateDraft() {
     if (!editor) return { ok: false, message: '請輸入 0～100%' };
+    if (editor.blockDraft) return { ok: false, message: invalidDraftMessage };
     if (!editor.touched) return api.parse(editor.before);
     const text = editor.text.trim();
     if (!text) return { ok: false, message: '請輸入 0～100%' };
@@ -9115,8 +9258,15 @@ if ('serviceWorker' in navigator && location.protocol === 'https:') {
     if (key === '=') {
       const parsed = evaluateDraft();
       if (!parsed.ok) { showError(parsed.message); return; }
-      editor.text = parsed.text; editor.touched = true; showError(''); renderExpression(); return;
+      editor.text = parsed.text; editor.touched = true; editor.replaceNext = false;
+      showError(''); renderExpression(); input.setSelectionRange(input.value.length, input.value.length); return;
     }
+    if (['+','*','/'].includes(key)) {
+      if (!editor.text) return;
+      editor.replaceNext = false;
+    }
+    if (editor.blockDraft && !editor.replaceNext && key !== 'C' && key !== 'back') return;
+    editor.blockDraft = false;
     if (editor.replaceNext) { editor.text = ''; delete editor.replaceNext; }
     editor.touched = true;
     showError('');
@@ -9130,7 +9280,7 @@ if ('serviceWorker' in navigator && location.protocol === 'https:') {
       if (/[+*/\-]$/.test(editor.text)) editor.text = editor.text.slice(0,-1);
       editor.text += key;
     } else if (/^[0-9()]$/.test(key)) {
-      if (editor.text.length >= FWDecimalInput.limits.expressionLength) { showError('輸入內容過長，請重新輸入'); return; }
+      if (editor.text.length >= FWDecimalInput.limits.expressionLength) { blockEditorDraft(); return; }
       editor.text += key;
     } else return;
     renderExpression();
@@ -9302,14 +9452,27 @@ if ('serviceWorker' in navigator && location.protocol === 'https:') {
         if (!event.repeat) pressKey(focusedKey.dataset.k);
         return;
       }
-      if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'a') { event.preventDefault(); editor.replaceNext = true; return; }
+      if ((event.ctrlKey || event.metaKey) && !event.altKey && event.key.toLowerCase() === 'a') {
+        event.preventDefault();
+        editor.replaceNext = true;
+        quietFocus(input);
+        input.select();
+        return;
+      }
       if (event.ctrlKey || event.metaKey || event.altKey) return;
-      const key = event.key === 'Enter' ? 'done' : event.key === 'Backspace' ? 'back' : event.key === 'Delete' ? 'C' : event.key;
+      const key = event.key === 'Enter' ? 'done' : event.key === 'Backspace' ? 'back' :
+        event.key === 'Delete' || event.key === 'c' ? 'C' : event.key;
+      if (key === '.' && !editor.replaceNext && editor.text.split(/[+*/()-]/).pop().includes('.')) {
+        event.preventDefault(); blockEditorDraft(); return;
+      }
       if (key === 'done' || key === 'back' || key === 'C' || key === '=' || /^[0-9.+*/()\-]$/.test(key)) {
         event.preventDefault();
         // Completing a draft moves focus to Apply. A still-held Enter must not submit it.
         if (key === 'done') consumedKey = event.key;
         if (!event.repeat || key === 'back') pressKey(key);
+      } else if (Array.from(event.key).length === 1) {
+        event.preventDefault();
+        if (!editor.blockDraft || editor.replaceNext) blockEditorDraft();
       }
     } else if (event.target === input && ['Enter',' '].includes(event.key)) {
       event.preventDefault(); if (!event.repeat) beginEditor();
@@ -9322,9 +9485,10 @@ if ('serviceWorker' in navigator && location.protocol === 'https:') {
   window.addEventListener('paste', event => {
     if (!dialog.open || !editor || closing) return;
     event.preventDefault(); event.stopImmediatePropagation();
-    const text = (event.clipboardData?.getData('text') || '').trim().replace(/×/g,'*').replace(/÷/g,'/');
-    if (!text || text.length > FWDecimalInput.limits.expressionLength || !/^[0-9.+*/()\-]+$/.test(text)) { showError('請輸入有效數值或算式'); return; }
-    editor.text = text; editor.touched = true; delete editor.replaceNext;
+    const text = calcPasteText(event);
+    if (text === null) { blockEditorDraft(); return; }
+    editor.text = text; editor.touched = true; editor.replaceNext = false; editor.blockDraft = false;
+    input.setSelectionRange(0, 0);
     showError(''); renderExpression();
   }, true);
   wrap.addEventListener('click', beginEditor);
