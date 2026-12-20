@@ -71,10 +71,10 @@
 })();
 </script>
 <!-- PWA -->
-<link rel="manifest" href="manifest.json?v=2026.12.21A-ui">
-<link rel="icon" type="image/png" sizes="192x192" href="icon-192.png?v=2026.12.21A-ui">
+<link rel="manifest" href="manifest.json?v=2026.12.21B-ui">
+<link rel="icon" type="image/png" sizes="192x192" href="icon-192.png?v=2026.12.21B-ui">
 <!-- iOS -->
-<link rel="apple-touch-icon" href="icon-180.png?v=2026.12.21A-ui">
+<link rel="apple-touch-icon" href="icon-180.png?v=2026.12.21B-ui">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="房地合一">
@@ -3688,7 +3688,7 @@ body.is-preview .agency-tax-trigger:focus-visible:not(.agency-tax-quiet-focus) >
 
   <div class="footer">
     本工具僅供試算參考,實際稅額以國稅局核定為準<br>
-    <span id="appVersion">房地合一 · 更新日 2026.12.21A</span>
+    <span id="appVersion">房地合一 · 更新日 2026.12.21B</span>
   </div>
 </div>
 </div><!-- /.app-shell -->
@@ -3795,9 +3795,9 @@ body.is-preview .agency-tax-trigger:focus-visible:not(.agency-tax-quiet-focus) >
   </div>
 </dialog>
 
-<script src="./storage.js?v=2026.12.21A-ui"></script>
-<script src="./precision.js?v=2026.12.21A-ui"></script>
-<script src="./view-state.js?v=2026.12.21A-ui"></script>
+<script src="./storage.js?v=2026.12.21B-ui"></script>
+<script src="./precision.js?v=2026.12.21B-ui"></script>
+<script src="./view-state.js?v=2026.12.21B-ui"></script>
 <script>
 /* Independent per-mode agency-tax preferences. */
 (function (global) {
@@ -4352,6 +4352,9 @@ const FIELDS = ['d_sale','d_buy','d_rate_select','d_seller_rate','d_buyer_rate',
   // 三方明細區可輸入欄位(對齊 Excel E68/Y71)
   'pt_loan_rate','pt_agent_other'];
 
+// 自訂鍵盤的一次提交仍派發 input 與 change；僅 input 負責重算。
+const keypadCommitEvents = new WeakSet();
+
 // 27A: explicit user operations only. Calculations and startup never save a case.
 const casePersistence = (() => {
   const modes = ['ready', 'preview'];
@@ -4370,7 +4373,7 @@ const casePersistence = (() => {
   const copy = value => JSON.parse(JSON.stringify(value));
   let store, view, started = false, applying = false, refreshPending = false;
   let refreshQueued = false, localOnly = false, localRevision = 0;
-  let tierOnlyRefresh = false;
+  let skipUnchangedApply = false;
 
   function temporaryState() {
     // No readable baseline: use empty inputs and factory fee defaults in memory.
@@ -4550,17 +4553,17 @@ const casePersistence = (() => {
   function editing() { return document.getElementById('calcKb')?.classList.contains('show'); }
   function refresh() {
     if (!started || applying || localOnly) return;
-    if (editing()) { refreshPending = true; tierOnlyRefresh = false; return; }
+    if (editing()) { refreshPending = true; skipUnchangedApply = false; return; }
     const latest = readFresh();
     if (localOnly) return; // Do not overwrite the current page after a storage fault.
-    // 級距 change 已更新當前畫面。仍讀回完整資料，其他欄位或版本有變動就照常同步。
-    if (!tierOnlyRefresh || JSON.stringify(latest.cells) !== JSON.stringify(view.cells)) apply(latest);
-    tierOnlyRefresh = false;
+    // 級距或鍵盤已更新畫面時仍完整讀回，其他欄位或版本變動一律重新套用。
+    if (!skipUnchangedApply || JSON.stringify(latest.cells) !== JSON.stringify(view.cells)) apply(latest);
+    skipUnchangedApply = false;
     refreshPending = false;
   }
-  function scheduleRefresh(tierOnly = false) {
+  function scheduleRefresh(alreadyRendered = false) {
     if (localOnly) return;
-    tierOnlyRefresh = tierOnly === true && !refreshPending;
+    skipUnchangedApply = alreadyRendered === true && !refreshPending;
     refreshPending = true;
     if (refreshQueued) return;
     refreshQueued = true;
@@ -4571,7 +4574,7 @@ const casePersistence = (() => {
     ids.forEach(id => { const key = fieldKey(mode, id); result[key] = view.cells[key].rev; });
     return result;
   }
-  function save(mode, patch, guards, tierOnly = false) {
+  function save(mode, patch, guards, alreadyRendered = false) {
     if (localOnly) return saveTemporary(patch);
     try {
       const result = store.commit(patch, guards);
@@ -4580,7 +4583,7 @@ const casePersistence = (() => {
       // Advance the visible baseline only for fields this page actually changed.
       // Remote fields stay on their visible revision until the UI can refresh.
       Object.keys(patch).forEach(key => { view.cells[key] = copy(next.cells[key]); });
-      scheduleRefresh(tierOnly);
+      scheduleRefresh(alreadyRendered);
       return true;
     } catch (error) {
       useTemporaryState();
@@ -4623,10 +4626,16 @@ const casePersistence = (() => {
         }
       }
     }
-    // 首次選級距可能一併回填費用，來源與畫面不同時須完整套用讀回結果。
-    const tierOnly = el.id === RATE_SELECT_ID[mode] && Object.keys(guards).every(key =>
-      JSON.stringify(guards[key]) === JSON.stringify(view.cells[key].rev));
-    save(mode, patch, guards, tierOnly);
+    // 首次輸入可能連帶回填費用。舊案畫面與待存預設值不同時仍完整套用。
+    const alreadyRendered = (el.id === RATE_SELECT_ID[mode] || keypadCommitEvents.has(event)) &&
+      Object.keys(guards).every(key => JSON.stringify(guards[key]) === JSON.stringify(view.cells[key].rev)) &&
+      LOCKED_DEFAULT_FIELDS[mode].every(id => {
+        const fee = patch[fieldKey(mode, id)];
+        if (!fee) return true;
+        const field = readCommittedFieldState($(id));
+        return field.value === fee.value && (field.cleared === '1') === fee.cleared;
+      });
+    save(mode, patch, guards, alreadyRendered);
   }
   function commitLock(id) {
     const mode = modeOf(id);
@@ -4681,7 +4690,11 @@ const casePersistence = (() => {
   }
   return {
     case(key) { return caseState(view, key === 'house_tax_presale_v1' ? 'preview' : 'ready'); },
-    settings, commitLock, beforeReset, reset, afterEditing: scheduleRefresh,
+    settings, commitLock, beforeReset, reset,
+    afterEditing() {
+      // 同次提交已排定讀回，保留原判定。換欄期間延後的同步及取消仍要讀回。
+      if (!refreshQueued) scheduleRefresh();
+    },
     start() {
       started = true;
       document.addEventListener('input', input);
@@ -5862,7 +5875,7 @@ FIELDS.forEach(id => {
   // 用 wrapper:執行時才查找 calc,確保拿到「重新賦值後含 saveState 的版本」
   // (直接綁 calc 會抓到當下參考,之後 calc 被重新賦值也不會更新)
   el.addEventListener('input', () => calc());
-  el.addEventListener('change', () => calc());
+  el.addEventListener('change', event => { if (!keypadCommitEvents.has(event)) calc(); });
 });
 
 // 三方明細的 inline input(動態渲染,用事件代理)
@@ -6927,7 +6940,7 @@ function watchDismiss(callback) {
     const el = document.getElementById(id);
     if (el) {
       el.addEventListener('input', () => { calcPresale(); });
-      el.addEventListener('change', () => { calcPresale(); });
+      el.addEventListener('change', event => { if (!keypadCommitEvents.has(event)) calcPresale(); });
     }
   });
 
@@ -7411,19 +7424,19 @@ window.syncClearBtnForVer = syncClearBtnForVer;
 // 使用者一旦自己輸入/改了任何欄位:
 //  1) 該版若處於清空狀態 → 自動回填鎖定預設欄位、放棄「恢復」；不自動選級距
 //  2) 選級距(SELECT change)同樣視為「第一次輸入」
-function handleFirstInput(verKey, sourceId, keepCostCleared = false) {
+function handleFirstInput(verKey, sourceId, event) {
   // 兩種清空狀態都要在第一次輸入時回填鎖定欄位灰字:
   //  (1) 一般清空:clearSnapshots 有 snapshot
   //  (2) 首次初始清空:initialClearState 為 true(無 snapshot)
   const inCleared = clearSnapshots[verKey] !== null;
   const inInitial = initialClearState[verKey] === true;
   if (inCleared || inInitial) {
-    restoreLockedDefaults(verKey, sourceId, keepCostCleared);
+    restoreLockedDefaults(verKey, sourceId, event.__keepCostCleared === true);
     clearSnapshots[verKey] = null;
     initialClearState[verKey] = false;
     if (verKey === currentVerKey()) resetClearBtn();
-    // 級距的 change 監聽器會在捕獲階段結束後，以回填完成的資料重算。
-    if (sourceId === RATE_SELECT_ID[verKey]) return;
+    // 級距 change 和鍵盤 input 的監聽器會用回填後的資料重算。
+    if (sourceId === RATE_SELECT_ID[verKey] || keypadCommitEvents.has(event)) return;
     // 回填後立即重算,讓回填的預設值反映到畫面
     if (verKey === 'preview') {
       if (typeof window.calcPresale === 'function') window.calcPresale();
@@ -7440,9 +7453,9 @@ function handleCaseInputEvent(event) {
   if (!el || !el.id) return;
   if (event.type === 'change' && el.tagName !== 'SELECT') return;
   if (event.type === 'input' && el.tagName !== 'INPUT') return;
-  if (FIELDS.includes(el.id)) handleFirstInput('ready', el.id, event.__keepCostCleared === true);
+  if (FIELDS.includes(el.id)) handleFirstInput('ready', el.id, event);
   else if (el.id === RATE_SELECT_ID.preview || clearTargetFields('preview').includes(el.id)) {
-    handleFirstInput('preview', el.id, event.__keepCostCleared === true);
+    handleFirstInput('preview', el.id, event);
   }
 }
 document.addEventListener('input', handleCaseInputEvent, true);
@@ -7711,9 +7724,12 @@ function shouldDismissKeypad(dx, dy) {
     draftCommitted = true;
     const inputEvent = new Event('input', {bubbles:true});
     inputEvent.__keepCostCleared = keepCostCleared;
+    keypadCommitEvents.add(inputEvent);
     input.dispatchEvent(inputEvent);
     input.dataset.ckOrigValue = input.value;
-    input.dispatchEvent(new Event('change', {bubbles:true}));
+    const changeEvent = new Event('change', {bubbles:true});
+    keypadCommitEvents.add(changeEvent);
+    input.dispatchEvent(changeEvent);
     input.dataset.ckOrigValue = input.value;
     draftSnapshot = captureDraftState(input);
     refreshDashInputFont(input);
