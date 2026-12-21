@@ -71,10 +71,10 @@
 })();
 </script>
 <!-- PWA -->
-<link rel="manifest" href="manifest.json?v=2026.12.22A-ui">
-<link rel="icon" type="image/png" sizes="192x192" href="icon-192.png?v=2026.12.22A-ui">
+<link rel="manifest" href="manifest.json?v=2026.12.22B-ui">
+<link rel="icon" type="image/png" sizes="192x192" href="icon-192.png?v=2026.12.22B-ui">
 <!-- iOS -->
-<link rel="apple-touch-icon" href="icon-180.png?v=2026.12.22A-ui">
+<link rel="apple-touch-icon" href="icon-180.png?v=2026.12.22B-ui">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="房地合一">
@@ -1081,20 +1081,19 @@
     color: #666;
     font-family: inherit;
     cursor: pointer;
-    transition: all 0.15s;
     display: flex;
     align-items: center;
     justify-content: center;
     flex-shrink: 0;
   }
   .collapse-btn:hover { background: #FAFAF7; }
+  /* 成本內容、頁籤與箭頭隨開關同步顯示。 */
   .collapse-icon {
-    transition: transform 0.2s;
     display: inline-block;
     vertical-align: -2px;
   }
   .collapse-btn.collapsed .collapse-icon { transform: rotate(-90deg); }
-  .tab-panels { transition: max-height 0.3s ease, opacity 0.2s ease; overflow: hidden; }
+  .tab-panels { overflow: hidden; }
   .tab-panels.hidden {
     max-height: 0 !important;
     opacity: 0;
@@ -1171,7 +1170,6 @@
     color: #666;
     font-family: inherit;
     cursor: pointer;
-    transition: all 0.15s;
     line-height: 1.3;
     white-space: nowrap;
   }
@@ -1751,7 +1749,6 @@
     user-select: none;
     background: #fff;
     border-bottom: 1px solid transparent;
-    transition: background 0.15s, border-color 0.15s;
   }
   .collapse-section-header:active { background: #FAFAF7; }
   .collapse-section.open .collapse-section-header { border-bottom-color: #EDECE5; }
@@ -1768,26 +1765,16 @@
   }
   .collapse-section-chevron {
     width: 16px; height: 16px;
-    transition: transform 0.2s;
     flex-shrink: 0;
   }
   .collapse-section.open .collapse-section-chevron { transform: rotate(180deg); }
   .collapse-section-body {
     max-height: 0;
     overflow: hidden;
-    transition: max-height 0.3s ease;
   }
   .collapse-section.open .collapse-section-body {
     max-height: 4000px;
   }
-  /* 收合與回頂同一幀完成。只停用收合狀態的過渡，保留展開動畫。 */
-  .tab-panels.hidden,
-  .collapse-btn.collapsed .collapse-icon,
-  .collapse-section:not(.open) .collapse-section-body,
-  .collapse-section:not(.open) .collapse-section-header,
-  .collapse-section:not(.open) .collapse-section-chevron { transition: none; }
-  .tabs-wrap:has(> .collapse-btn.collapsed) .tab-btn { transition: none; }
-
   html.view-switching .collapse-section-body,
   html.view-switching .collapse-section-chevron { transition: none !important; }
   html.view-switching { scroll-behavior: auto !important; overflow-anchor: none; }
@@ -3696,7 +3683,7 @@ body.is-preview .agency-tax-trigger:focus-visible:not(.agency-tax-quiet-focus) >
 
   <div class="footer">
     本工具僅供試算參考,實際稅額以國稅局核定為準<br>
-    <span id="appVersion">房地合一 · 更新日 2026.12.22A</span>
+    <span id="appVersion">房地合一 · 更新日 2026.12.22B</span>
   </div>
 </div>
 </div><!-- /.app-shell -->
@@ -3803,9 +3790,9 @@ body.is-preview .agency-tax-trigger:focus-visible:not(.agency-tax-quiet-focus) >
   </div>
 </dialog>
 
-<script src="./storage.js?v=2026.12.22A-ui"></script>
-<script src="./precision.js?v=2026.12.22A-ui"></script>
-<script src="./view-state.js?v=2026.12.22A-ui"></script>
+<script src="./storage.js?v=2026.12.22B-ui"></script>
+<script src="./precision.js?v=2026.12.22B-ui"></script>
+<script src="./view-state.js?v=2026.12.22B-ui"></script>
 <script>
 /* Independent per-mode agency-tax preferences. */
 (function (global) {
