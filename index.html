@@ -71,10 +71,10 @@
 })();
 </script>
 <!-- PWA -->
-<link rel="manifest" href="manifest.json?v=2026.12.22C-ui">
-<link rel="icon" type="image/png" sizes="192x192" href="icon-192.png?v=2026.12.22C-ui">
+<link rel="manifest" href="manifest.json?v=2026.12.22D-ui">
+<link rel="icon" type="image/png" sizes="192x192" href="icon-192.png?v=2026.12.22D-ui">
 <!-- iOS -->
-<link rel="apple-touch-icon" href="icon-180.png?v=2026.12.22C-ui">
+<link rel="apple-touch-icon" href="icon-180.png?v=2026.12.22D-ui">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="房地合一">
@@ -1360,6 +1360,10 @@
     cursor: not-allowed;
   }
 
+  /* 鎖定後，沿用的預設值與直接輸入的金額同色。 */
+  .input-table .lockable-wrap input.is-locked[data-default]:not([data-cleared="1"]):not(.ck-input-error)::placeholder {
+    color: inherit;
+  }
   /* === 表格列輸入欄位的 4 種類別 === */
   /* 較少發生(黃底 + 紅雙線) */
   .input-table tr.row-rare td:first-child {
@@ -3695,7 +3699,7 @@ body.is-preview .agency-tax-trigger:focus-visible:not(.agency-tax-quiet-focus) >
 
   <div class="footer">
     本工具僅供試算參考,實際稅額以國稅局核定為準<br>
-    <span id="appVersion">房地合一 · 更新日 2026.12.22C</span>
+    <span id="appVersion">房地合一 · 更新日 2026.12.22D</span>
   </div>
 </div>
 </div><!-- /.app-shell -->
@@ -3802,9 +3806,9 @@ body.is-preview .agency-tax-trigger:focus-visible:not(.agency-tax-quiet-focus) >
   </div>
 </dialog>
 
-<script src="./storage.js?v=2026.12.22C-ui"></script>
-<script src="./precision.js?v=2026.12.22C-ui"></script>
-<script src="./view-state.js?v=2026.12.22C-ui"></script>
+<script src="./storage.js?v=2026.12.22D-ui"></script>
+<script src="./precision.js?v=2026.12.22D-ui"></script>
+<script src="./view-state.js?v=2026.12.22D-ui"></script>
 <script>
 /* Independent per-mode agency-tax preferences. */
 (function (global) {

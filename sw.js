@@ -1,16 +1,16 @@
 // 最小 Service Worker — 滿足 Chrome PWA 安裝條件 + 離線快取
 const CACHE_PREFIX = 'fwTax-' + encodeURIComponent(self.registration.scope) + '-';
-const CACHE = CACHE_PREFIX + '2026.12.22C-ui';
+const CACHE = CACHE_PREFIX + '2026.12.22D-ui';
 const ASSETS = [
   './',
   './index.html',
-  './precision.js?v=2026.12.22C-ui',
-  './view-state.js?v=2026.12.22C-ui',
-  './storage.js?v=2026.12.22C-ui',
-  './manifest.json?v=2026.12.22C-ui',
-  './icon-192.png?v=2026.12.22C-ui',
-  './icon-512.png?v=2026.12.22C-ui',
-  './icon-180.png?v=2026.12.22C-ui'
+  './precision.js?v=2026.12.22D-ui',
+  './view-state.js?v=2026.12.22D-ui',
+  './storage.js?v=2026.12.22D-ui',
+  './manifest.json?v=2026.12.22D-ui',
+  './icon-192.png?v=2026.12.22D-ui',
+  './icon-512.png?v=2026.12.22D-ui',
+  './icon-180.png?v=2026.12.22D-ui'
 ];
 
 self.addEventListener('install', (e) => {
