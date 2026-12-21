@@ -71,10 +71,10 @@
 })();
 </script>
 <!-- PWA -->
-<link rel="manifest" href="manifest.json?v=2026.12.21C-ui">
-<link rel="icon" type="image/png" sizes="192x192" href="icon-192.png?v=2026.12.21C-ui">
+<link rel="manifest" href="manifest.json?v=2026.12.21D-ui">
+<link rel="icon" type="image/png" sizes="192x192" href="icon-192.png?v=2026.12.21D-ui">
 <!-- iOS -->
-<link rel="apple-touch-icon" href="icon-180.png?v=2026.12.21C-ui">
+<link rel="apple-touch-icon" href="icon-180.png?v=2026.12.21D-ui">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="房地合一">
@@ -3688,7 +3688,7 @@ body.is-preview .agency-tax-trigger:focus-visible:not(.agency-tax-quiet-focus) >
 
   <div class="footer">
     本工具僅供試算參考,實際稅額以國稅局核定為準<br>
-    <span id="appVersion">房地合一 · 更新日 2026.12.21C</span>
+    <span id="appVersion">房地合一 · 更新日 2026.12.21D</span>
   </div>
 </div>
 </div><!-- /.app-shell -->
@@ -3795,9 +3795,9 @@ body.is-preview .agency-tax-trigger:focus-visible:not(.agency-tax-quiet-focus) >
   </div>
 </dialog>
 
-<script src="./storage.js?v=2026.12.21C-ui"></script>
-<script src="./precision.js?v=2026.12.21C-ui"></script>
-<script src="./view-state.js?v=2026.12.21C-ui"></script>
+<script src="./storage.js?v=2026.12.21D-ui"></script>
+<script src="./precision.js?v=2026.12.21D-ui"></script>
+<script src="./view-state.js?v=2026.12.21D-ui"></script>
 <script>
 /* Independent per-mode agency-tax preferences. */
 (function (global) {
@@ -7039,7 +7039,7 @@ function watchDismiss(callback) {
     FwViewState.afterSwitch(viewTicket);
   }
   // 三區塊(成本明細 / 公式流程 / 三方明細)一鍵全展開或全收合
-  function toggleAllSections(ver) {
+  function toggleAllSections(ver, { collapseOnly = false } = {}) {
     const isReady = (ver === 'ready');
     const panels = document.getElementById(isReady ? 'tabPanels' : 'pTabPanels');
     const cBtn = document.getElementById(isReady ? 'collapseBtn' : 'pCollapseBtn');
@@ -7048,8 +7048,8 @@ function watchDismiss(callback) {
     const costOpen = panels && !panels.classList.contains('hidden');
     const flowOpen = flowSec && flowSec.classList.contains('open');
     const partyOpen = partySec && partySec.classList.contains('open');
-    if (costOpen || flowOpen || partyOpen) {
-      // 有任一展開 → 全收合
+    if (collapseOnly || costOpen || flowOpen || partyOpen) {
+      // 清空時即使三區已收合，也只回頂，不反向展開。
       if (costOpen && cBtn) cBtn.click();
       if (flowSec) flowSec.classList.remove('open');
       if (partySec) partySec.classList.remove('open');
@@ -7066,6 +7066,15 @@ function watchDismiss(callback) {
   // 雙擊「當前已在的版本鈕」→ 全展開/全收合;單擊已在的版本 → 回頂;單擊另一版 → 切版
   let _verLastClk = 0, _verLastBtn = null, _verWasActive = false;
   function resetVersionClick() { _verLastClk = 0; _verLastBtn = null; _verWasActive = false; }
+  // 只有使用者成功清空當前案件才回頂，初始化及恢復數值不改閱讀位置。
+  $('clearBtn').addEventListener('click', () => {
+    const ver = currentVerKey();
+    if (!enterClearedState(ver, { silent: false })) return;
+    resetVersionClick();
+    if (window.__isCalcKbMotionActive?.()) window.__settleCalcKbForModeSwitch();
+    toggleAllSections(ver, { collapseOnly: true });
+  });
+
   document.querySelector('.ver-switch').addEventListener('navdragstart', resetVersionClick);
   btns.forEach(b => {
     b.addEventListener('click', (event) => {
@@ -7296,7 +7305,6 @@ function enterClearedState(verKey, opts) {
   const lockedDefaults = LOCKED_DEFAULT_FIELDS[verKey];
   const rateEl = $(RATE_SELECT_ID[verKey]);
   const runCalc = verKey === 'preview' ? (window.calcPresale || (() => {})) : calc;
-  const focusId = verKey === 'preview' ? 'p_sale' : 'd_sale';
 
   // 判斷「畫面是否有內容」時要排除的衍生/自動欄位
   //  (這些欄位即使使用者沒填也會有殘值,如 selfuse=0、loan_rate=80)
@@ -7357,10 +7365,8 @@ function enterClearedState(verKey, opts) {
   //  一般清空 → 有 snapshot → 顯示恢復按鈕
   // 只在目前所在版本才更新按鈕(切版本時另由 syncClearBtnForVer 處理)
   if (verKey === currentVerKey()) updateBtnVisibility();
-  if (!opts.silent) {
-    showToast('已清空數值', 'clear');
-    setTimeout(() => { const e = $(focusId); if (e) e.focus(); }, 50);
-  }
+  if (!opts.silent) showToast('已清空數值', 'clear');
+  return true;
 }
 
 // 離開「清空狀態」並恢復 snapshot 內的數值(按「恢復數值」用)
@@ -7398,13 +7404,6 @@ function restoreClearedState(verKey) {
   if (verKey === currentVerKey()) resetClearBtn();
   return true;
 }
-
-// 「清空數值」按鈕:永遠只做清空(不再切換成恢復)
-$('clearBtn').addEventListener('click', () => {
-  const verKey = currentVerKey();
-  // 已在清空狀態時再按一次清空 → 重新擷取目前(空白)畫面為 snapshot,行為仍是清空
-  enterClearedState(verKey, { silent: false });
-});
 
 // 「恢復數值」按鈕(獨立、僅在有 snapshot 時顯示):恢復清空前的數值
 $('restoreBtn').addEventListener('click', () => {
