@@ -71,10 +71,10 @@
 })();
 </script>
 <!-- PWA -->
-<link rel="manifest" href="manifest.json?v=2026.12.22B-ui">
-<link rel="icon" type="image/png" sizes="192x192" href="icon-192.png?v=2026.12.22B-ui">
+<link rel="manifest" href="manifest.json?v=2026.12.22C-ui">
+<link rel="icon" type="image/png" sizes="192x192" href="icon-192.png?v=2026.12.22C-ui">
 <!-- iOS -->
-<link rel="apple-touch-icon" href="icon-180.png?v=2026.12.22B-ui">
+<link rel="apple-touch-icon" href="icon-180.png?v=2026.12.22C-ui">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="房地合一">
@@ -907,11 +907,15 @@
     z-index: 100;
     opacity: 0;
     pointer-events: none;
+    visibility: hidden;
+    touch-action: pinch-zoom;
+  }
+  /* 只在開啟時過場。關閉時文字、遮罩和背景模糊同一幀消失。 */
+  .rate-sheet-mask.show {
+    visibility: visible;
     transition: opacity 0.2s ease;
     backdrop-filter: blur(2px);
     -webkit-backdrop-filter: blur(2px);
-  }
-  .rate-sheet-mask.show {
     opacity: 1;
     pointer-events: auto;
   }
@@ -925,7 +929,11 @@
     z-index: 101;
     opacity: 0;
     pointer-events: none;
-    transition: transform 0.22s cubic-bezier(0.2, 0.8, 0.3, 1), opacity 0.18s ease;
+    visibility: hidden;
+    touch-action: pan-y pinch-zoom;
+    overscroll-behavior: contain;
+    -webkit-user-select: none;
+    user-select: none;
     padding: 18px 16px 18px 16px;
     box-shadow: 0 20px 60px rgba(0,0,0,0.4), 0 0 0 1px rgba(255,213,138,0.15);
     width: calc(100% - 32px);
@@ -934,9 +942,14 @@
     overflow-y: auto;
   }
   .rate-sheet.show {
+    visibility: visible;
+    transition: transform 0.22s cubic-bezier(0.2, 0.8, 0.3, 1), opacity 0.18s ease;
     transform: translate(-50%, -50%) scale(1);
     opacity: 1;
     pointer-events: auto;
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .rate-sheet.show, .rate-sheet-mask.show { transition: none; }
   }
   .rate-sheet-handle {
     display: none;
@@ -963,11 +976,10 @@
     margin-bottom: 8px;
     background: #FFFFFF;
     cursor: pointer;
-    transition: all 0.15s;
     font-family: inherit;
   }
   .rate-sheet-option:active {
-    transform: scale(0.98);
+    filter: brightness(0.95);
   }
   .rate-sheet-option.selected {
     border-color: #1F2F2A;
@@ -3683,7 +3695,7 @@ body.is-preview .agency-tax-trigger:focus-visible:not(.agency-tax-quiet-focus) >
 
   <div class="footer">
     本工具僅供試算參考,實際稅額以國稅局核定為準<br>
-    <span id="appVersion">房地合一 · 更新日 2026.12.22B</span>
+    <span id="appVersion">房地合一 · 更新日 2026.12.22C</span>
   </div>
 </div>
 </div><!-- /.app-shell -->
@@ -3790,9 +3802,9 @@ body.is-preview .agency-tax-trigger:focus-visible:not(.agency-tax-quiet-focus) >
   </div>
 </dialog>
 
-<script src="./storage.js?v=2026.12.22B-ui"></script>
-<script src="./precision.js?v=2026.12.22B-ui"></script>
-<script src="./view-state.js?v=2026.12.22B-ui"></script>
+<script src="./storage.js?v=2026.12.22C-ui"></script>
+<script src="./precision.js?v=2026.12.22C-ui"></script>
+<script src="./view-state.js?v=2026.12.22C-ui"></script>
 <script>
 /* Independent per-mode agency-tax preferences. */
 (function (global) {
@@ -6179,7 +6191,7 @@ function watchDismiss(callback) {
   const installBanner = $('installBanner');
   let bannerWasInert = false;
   let returnFocus = null, shellWasInert = false;
-  let pendingClose = null, openGeneration = 0;
+  let press = null, suppressClickUntil = 0;
   let highlighted = null, sheetWatcher = null;
 
   function clearHighlight() {
@@ -6193,11 +6205,6 @@ function watchDismiss(callback) {
     o.setAttribute('aria-selected', 'false');
   });
 
-  function cancelPendingClose() {
-    ++openGeneration;
-    if (pendingClose !== null) clearTimeout(pendingClose);
-    pendingClose = null;
-  }
   function focusWithoutScroll(element) {
     if (!element || !element.isConnected || element.closest('[inert]')) return;
     element.focus({ preventScroll: true });
@@ -6233,7 +6240,6 @@ function watchDismiss(callback) {
   }
   function open(origin) {
     // The existing document click-capture guard validates drafts before this.
-    cancelPendingClose();
     const wasOpen = sheet.classList.contains('show');
     if (!wasOpen) {
       sheetWatcher = watchDismiss(close);
@@ -6252,8 +6258,8 @@ function watchDismiss(callback) {
     if (installBanner) installBanner.inert = true;
   }
   function close() {
-    cancelPendingClose();
     if (!sheet.classList.contains('show')) return;
+    cancelPress();
     sheetWatcher?.destroy();
     sheetWatcher = null;
     clearHighlight();
@@ -6267,14 +6273,54 @@ function watchDismiss(callback) {
     focusWithoutScroll(origin);
     sheet.setAttribute('aria-hidden', 'true');
   }
-  function scheduleClose() {
-    cancelPendingClose();
-    const generation = openGeneration;
-    pendingClose = setTimeout(() => {
-      pendingClose = null;
-      if (generation === openGeneration) close();
-    }, 120);
+
+  // 左右滑只取消。保留原生上下捲動，短拖、折返及多指操作不選取級距。
+  function cancelPress() {
+    if (!press) return;
+    press = null;
+    suppressClickUntil = performance.now() + 900;
   }
+  window.addEventListener('pointerdown', e => {
+    suppressClickUntil = 0;
+    if (!sheet.classList.contains('show')) return;
+    if (press || !e.isPrimary) { cancelPress(); return; }
+    if (e.button !== 0 || !(sheet.contains(e.target) || mask === e.target)) return;
+    press = { id: e.pointerId, x: e.clientX, y: e.clientY, moved: false, vertical: false };
+  }, true);
+  window.addEventListener('pointermove', e => {
+    if (press?.id !== e.pointerId) return;
+    const dx = Math.abs(e.clientX - press.x), dy = Math.abs(e.clientY - press.y);
+    if (Math.hypot(dx, dy) > 8) press.moved = true;
+    if (dy > 8 && dy > dx) press.vertical = true;
+  }, { capture: true, passive: true });
+  // 確認橫滑後才攔下原生的滑動慣性，避免瀏覽器吃掉緊接的下一次點按。
+  function handleTierPan(e) {
+    if (!press || press.vertical || !e.cancelable || e.touches.length !== 1) return;
+    const dx = Math.abs(e.touches[0].clientX - press.x);
+    const dy = Math.abs(e.touches[0].clientY - press.y);
+    if (dx > 8 && dx >= dy * 1.6) e.preventDefault();
+  }
+  sheet.addEventListener('touchmove', handleTierPan, { passive: false });
+  mask.addEventListener('touchmove', handleTierPan, { passive: false });
+  window.addEventListener('pointerup', e => {
+    if (press?.id !== e.pointerId) return;
+    const dx = Math.abs(e.clientX - press.x), dy = Math.abs(e.clientY - press.y);
+    if (!press.moved && Math.hypot(dx, dy) <= 8) { press = null; return; }
+    const dismiss = !press.vertical && dx >= 56 && dx >= dy * 1.6;
+    cancelPress();
+    if (e.cancelable) e.preventDefault();
+    if (dismiss) close();
+  }, true);
+  window.addEventListener('pointercancel', cancelPress, true);
+  window.addEventListener('blur', cancelPress);
+  window.addEventListener('pagehide', cancelPress);
+  document.addEventListener('visibilitychange', cancelPress);
+  // 只吞掉同一次拖曳衍生的 click，下一次按下或鍵盤操作仍然有效。
+  window.addEventListener('click', e => {
+    if (!suppressClickUntil || e.detail === 0 || performance.now() >= suppressClickUntil) return;
+    e.preventDefault();
+    e.stopImmediatePropagation();
+  }, true);
 
   // 點成屋的「級距」格 → 開
   const dRateBtn = $('rateOpenBtn');
@@ -6330,7 +6376,7 @@ function watchDismiss(callback) {
   // 點選項 → 套用並關閉
   opts.forEach(o => {
     o.addEventListener('click', () => {
-      if (pendingClose === null && applyOption(o)) scheduleClose();
+      if (sheet.classList.contains('show') && applyOption(o)) close();
     });
   });
 
@@ -6347,7 +6393,6 @@ function watchDismiss(callback) {
       focusWithoutScroll(listbox);
       return;
     }
-    if (pendingClose !== null) return;
     if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
       moveSelection(e.key === 'ArrowDown' ? 1 : -1);
       return;
