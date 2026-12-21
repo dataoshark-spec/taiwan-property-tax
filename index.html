@@ -71,10 +71,10 @@
 })();
 </script>
 <!-- PWA -->
-<link rel="manifest" href="manifest.json?v=2026.12.21D-ui">
-<link rel="icon" type="image/png" sizes="192x192" href="icon-192.png?v=2026.12.21D-ui">
+<link rel="manifest" href="manifest.json?v=2026.12.22A-ui">
+<link rel="icon" type="image/png" sizes="192x192" href="icon-192.png?v=2026.12.22A-ui">
 <!-- iOS -->
-<link rel="apple-touch-icon" href="icon-180.png?v=2026.12.21D-ui">
+<link rel="apple-touch-icon" href="icon-180.png?v=2026.12.22A-ui">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="房地合一">
@@ -1780,6 +1780,14 @@
   .collapse-section.open .collapse-section-body {
     max-height: 4000px;
   }
+  /* 收合與回頂同一幀完成。只停用收合狀態的過渡，保留展開動畫。 */
+  .tab-panels.hidden,
+  .collapse-btn.collapsed .collapse-icon,
+  .collapse-section:not(.open) .collapse-section-body,
+  .collapse-section:not(.open) .collapse-section-header,
+  .collapse-section:not(.open) .collapse-section-chevron { transition: none; }
+  .tabs-wrap:has(> .collapse-btn.collapsed) .tab-btn { transition: none; }
+
   html.view-switching .collapse-section-body,
   html.view-switching .collapse-section-chevron { transition: none !important; }
   html.view-switching { scroll-behavior: auto !important; overflow-anchor: none; }
@@ -3688,7 +3696,7 @@ body.is-preview .agency-tax-trigger:focus-visible:not(.agency-tax-quiet-focus) >
 
   <div class="footer">
     本工具僅供試算參考,實際稅額以國稅局核定為準<br>
-    <span id="appVersion">房地合一 · 更新日 2026.12.21D</span>
+    <span id="appVersion">房地合一 · 更新日 2026.12.22A</span>
   </div>
 </div>
 </div><!-- /.app-shell -->
@@ -3795,9 +3803,9 @@ body.is-preview .agency-tax-trigger:focus-visible:not(.agency-tax-quiet-focus) >
   </div>
 </dialog>
 
-<script src="./storage.js?v=2026.12.21D-ui"></script>
-<script src="./precision.js?v=2026.12.21D-ui"></script>
-<script src="./view-state.js?v=2026.12.21D-ui"></script>
+<script src="./storage.js?v=2026.12.22A-ui"></script>
+<script src="./precision.js?v=2026.12.22A-ui"></script>
+<script src="./view-state.js?v=2026.12.22A-ui"></script>
 <script>
 /* Independent per-mode agency-tax preferences. */
 (function (global) {
