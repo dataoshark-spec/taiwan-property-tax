@@ -71,10 +71,10 @@
 })();
 </script>
 <!-- PWA -->
-<link rel="manifest" href="manifest.json?v=2026.12.22D-ui">
-<link rel="icon" type="image/png" sizes="192x192" href="icon-192.png?v=2026.12.22D-ui">
+<link rel="manifest" href="manifest.json?v=2026.12.22E-ui">
+<link rel="icon" type="image/png" sizes="192x192" href="icon-192.png?v=2026.12.22E-ui">
 <!-- iOS -->
-<link rel="apple-touch-icon" href="icon-180.png?v=2026.12.22D-ui">
+<link rel="apple-touch-icon" href="icon-180.png?v=2026.12.22E-ui">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="房地合一">
@@ -1115,7 +1115,10 @@
   }
   .legend {
     display: flex;
-    gap: 14px;
+    justify-content: center;
+    flex-wrap: wrap;
+    /* 五組各 56px，窄螢幕優先縮短組間距。 */
+    gap: 6px clamp(4px, 25% - 70px, 14px);
     align-items: center;
     font-size: 10px;
     color: #888;
@@ -1127,6 +1130,9 @@
     align-items: center;
     gap: 4px;
     line-height: 1;
+  }
+  @media (max-width: 335px) {
+    .legend > span { gap: 1px; }
   }
   /* legend 預覽框 — 跟實際欄位樣式對應 */
   .legend-box {
@@ -3699,7 +3705,7 @@ body.is-preview .agency-tax-trigger:focus-visible:not(.agency-tax-quiet-focus) >
 
   <div class="footer">
     本工具僅供試算參考,實際稅額以國稅局核定為準<br>
-    <span id="appVersion">房地合一 · 更新日 2026.12.22D</span>
+    <span id="appVersion">房地合一 · 更新日 2026.12.22E</span>
   </div>
 </div>
 </div><!-- /.app-shell -->
@@ -3806,9 +3812,9 @@ body.is-preview .agency-tax-trigger:focus-visible:not(.agency-tax-quiet-focus) >
   </div>
 </dialog>
 
-<script src="./storage.js?v=2026.12.22D-ui"></script>
-<script src="./precision.js?v=2026.12.22D-ui"></script>
-<script src="./view-state.js?v=2026.12.22D-ui"></script>
+<script src="./storage.js?v=2026.12.22E-ui"></script>
+<script src="./precision.js?v=2026.12.22E-ui"></script>
+<script src="./view-state.js?v=2026.12.22E-ui"></script>
 <script>
 /* Independent per-mode agency-tax preferences. */
 (function (global) {
