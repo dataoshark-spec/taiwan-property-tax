@@ -71,10 +71,10 @@
 })();
 </script>
 <!-- PWA -->
-<link rel="manifest" href="manifest.json?v=2026.12.22I-ui">
-<link rel="icon" type="image/png" sizes="192x192" href="icon-192.png?v=2026.12.22I-ui">
+<link rel="manifest" href="manifest.json?v=2026.12.23A-ui">
+<link rel="icon" type="image/png" sizes="192x192" href="icon-192.png?v=2026.12.23A-ui">
 <!-- iOS -->
-<link rel="apple-touch-icon" href="icon-180.png?v=2026.12.22I-ui">
+<link rel="apple-touch-icon" href="icon-180.png?v=2026.12.23A-ui">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="房地合一">
@@ -3719,7 +3719,7 @@ body.is-preview .agency-tax-trigger:focus-visible:not(.agency-tax-quiet-focus) >
 
   <div class="footer">
     本工具僅供試算參考,實際稅額以國稅局核定為準<br>
-    <span id="appVersion">房地合一 · 更新日 2026.12.22I</span>
+    <span id="appVersion">房地合一 · 更新日 2026.12.23A</span>
   </div>
 </div>
 </div><!-- /.app-shell -->
@@ -3826,9 +3826,9 @@ body.is-preview .agency-tax-trigger:focus-visible:not(.agency-tax-quiet-focus) >
   </div>
 </dialog>
 
-<script src="./storage.js?v=2026.12.22I-ui"></script>
-<script src="./precision.js?v=2026.12.22I-ui"></script>
-<script src="./view-state.js?v=2026.12.22I-ui"></script>
+<script src="./storage.js?v=2026.12.23A-ui"></script>
+<script src="./precision.js?v=2026.12.23A-ui"></script>
+<script src="./view-state.js?v=2026.12.23A-ui"></script>
 <script>
 /* Independent per-mode agency-tax preferences. */
 (function (global) {
@@ -4761,7 +4761,7 @@ function calc() {
   // 10% 級距 → 自動帶 400 萬;其他級距 → 0
   const selfUseEl = $('ap_o_selfuse');
   if (selfUseEl) {
-    selfUseEl.value = (rate === 0.10) ? 400 : 0;
+    selfUseEl.value = (rate === 0.10) ? 4000000 : 0;
     selfUseEl.setAttribute('readonly', '');
   }
 
@@ -4781,7 +4781,7 @@ function calc() {
 
   // 其它
   const landGain = num('ap_o_landgain');
-  const selfUseExempt = num('ap_o_selfuse') * 10000; // 持有六年自用免稅(萬→元),Excel R17
+  const selfUseExempt = num('ap_o_selfuse'); // 持有六年自用免稅，欄位單位為元
 
   // 同步唯讀欄位顯示
   if ($('ap_s_escrow_display')) $('ap_s_escrow_display').value = Math.round(escrow);
@@ -4805,8 +4805,8 @@ function calc() {
   const sellDeductible = Math.max(exempt3pct, sellCostExclLandTax);
 
   // 房地合一稅 — 對應 Excel AE30/AE29
-  // 稅基 = 售價 - 購屋價 - 取得時稅費 - 出售可列舉 - 土地漲價 - 持有六年自用免稅(R17×10000)
-  // 注意:土增稅不扣稅基;10% 自用級距的 400 萬免稅,已在 selfUseExempt 處理(由級距自動帶入 R17=400)
+  // 稅基 = 售價 - 購屋價 - 取得時稅費 - 出售可列舉 - 土地漲價 - 持有六年自用免稅(元)
+  // 注意:土增稅不扣稅基;10% 自用級距的 400 萬免稅,已在 selfUseExempt 處理(由級距自動帶入 4000000 元)
   // 不再額外從稅基扣 400 萬,避免重複扣除
   const gain = sale - buy - buyCost - sellDeductible - landGain - selfUseExempt;
   const taxBase = Math.max(0, gain);
