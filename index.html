@@ -71,10 +71,10 @@
 })();
 </script>
 <!-- PWA -->
-<link rel="manifest" href="manifest.json?v=2026.12.22H-ui">
-<link rel="icon" type="image/png" sizes="192x192" href="icon-192.png?v=2026.12.22H-ui">
+<link rel="manifest" href="manifest.json?v=2026.12.22I-ui">
+<link rel="icon" type="image/png" sizes="192x192" href="icon-192.png?v=2026.12.22I-ui">
 <!-- iOS -->
-<link rel="apple-touch-icon" href="icon-180.png?v=2026.12.22H-ui">
+<link rel="apple-touch-icon" href="icon-180.png?v=2026.12.22I-ui">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="房地合一">
@@ -1339,6 +1339,10 @@
     transition: background 0.15s, border-color 0.15s;
   }
   .lock-btn:active { transform: scale(0.92); }
+  /* 編輯時由數值欄顯示焦點，平時保留鍵盤導覽提示。 */
+  body:has(#calcKb.show) .lock-btn[data-lock-target]:focus-visible {
+    outline: none;
+  }
   /* 鎖定中(綠) */
   .lock-btn[data-locked="true"] {
     background: #E8F4EE;
@@ -2813,6 +2817,14 @@
   min-width: 28px;
   height: 28px;
 }
+/* 桌機只從數值欄左側增加間距，窄表保留原有數字空間。 */
+@media (hover: hover) and (pointer: fine) {
+  @container cost-table (min-width: 360px) {
+    :is(#tab-sell, #tab-other, #ptab-psell) > .card > .input-table .lockable-wrap {
+      gap: 10px;
+    }
+  }
+}
 /* Dynamic negative notices are separate full-width, naturally sized rows. */
 :is(#tab-sell, #tab-buy, #tab-other, #ptab-psell, #ptab-pbuy) > .card > .input-table > tbody > tr.neg-notice-space {
   display: block;
@@ -3707,7 +3719,7 @@ body.is-preview .agency-tax-trigger:focus-visible:not(.agency-tax-quiet-focus) >
 
   <div class="footer">
     本工具僅供試算參考,實際稅額以國稅局核定為準<br>
-    <span id="appVersion">房地合一 · 更新日 2026.12.22H</span>
+    <span id="appVersion">房地合一 · 更新日 2026.12.22I</span>
   </div>
 </div>
 </div><!-- /.app-shell -->
@@ -3814,9 +3826,9 @@ body.is-preview .agency-tax-trigger:focus-visible:not(.agency-tax-quiet-focus) >
   </div>
 </dialog>
 
-<script src="./storage.js?v=2026.12.22H-ui"></script>
-<script src="./precision.js?v=2026.12.22H-ui"></script>
-<script src="./view-state.js?v=2026.12.22H-ui"></script>
+<script src="./storage.js?v=2026.12.22I-ui"></script>
+<script src="./precision.js?v=2026.12.22I-ui"></script>
+<script src="./view-state.js?v=2026.12.22I-ui"></script>
 <script>
 /* Independent per-mode agency-tax preferences. */
 (function (global) {
