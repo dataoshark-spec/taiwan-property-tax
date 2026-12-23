@@ -71,10 +71,10 @@
 })();
 </script>
 <!-- PWA -->
-<link rel="manifest" href="manifest.json?v=2026.12.23C-ui">
-<link rel="icon" type="image/png" sizes="192x192" href="icon-192.png?v=2026.12.23C-ui">
+<link rel="manifest" href="manifest.json?v=2026.12.23D-ui">
+<link rel="icon" type="image/png" sizes="192x192" href="icon-192.png?v=2026.12.23D-ui">
 <!-- iOS -->
-<link rel="apple-touch-icon" href="icon-180.png?v=2026.12.23C-ui">
+<link rel="apple-touch-icon" href="icon-180.png?v=2026.12.23D-ui">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="房地合一">
@@ -2832,6 +2832,56 @@
     }
   }
 }
+/* 桌機的唯讀金額可選取，不顯示插入游標。軟鍵盤可輸入格也有 readonly，需區分。 */
+.cost-readout { display: none; }
+@media (hover: hover) and (pointer: fine) {
+  .tab-panels .input-table input:is(.is-locked, [readonly]:not(.ck-bind)),
+  .tab-panels .cost-readout {
+    cursor: text !important;
+    caret-color: transparent;
+    -webkit-user-select: text;
+    user-select: text;
+  }
+  .tab-panels .input-table input.is-locked:focus { outline: none; }
+  .tab-panels .cost-readout::selection,
+  .tab-panels .input-table input:is(.is-locked, [readonly]:not(.ck-bind))::selection {
+    background: Highlight;
+    color: HighlightText;
+  }
+  /* 預設值只有提示文字時，讓同一格中的文字也能拖選。 */
+  .tab-panels .lockable-wrap:has(input.is-locked[placeholder]:placeholder-shown + .cost-readout) {
+    display: grid !important;
+    grid-template-columns: 28px minmax(0, 1fr);
+  }
+  .tab-panels .lockable-wrap input.is-locked[placeholder]:placeholder-shown:has(+ .cost-readout) {
+    grid-area: 1 / 2;
+    width: 100% !important;
+  }
+  .tab-panels .lockable-wrap input.is-locked[placeholder]:placeholder-shown:has(+ .cost-readout)::placeholder {
+    opacity: 0;
+  }
+  .tab-panels input.is-locked[placeholder]:placeholder-shown + .cost-readout {
+    display: flex;
+    align-items: center;
+    justify-content: flex-end;
+    height: 100%;
+    grid-area: 1 / 2;
+    position: relative;
+    min-width: 0;
+    overflow: hidden;
+    padding: 0 5px;
+    font-size: 12px;
+    font-weight: 500;
+    font-variant-numeric: tabular-nums;
+    line-height: normal;
+    text-align: right;
+    color: #777;
+    white-space: nowrap;
+  }
+  @container cost-table (max-width: 319.98px) {
+    .tab-panels input.is-locked[placeholder]:placeholder-shown + .cost-readout { padding: 0 3px; }
+  }
+}
 /* Dynamic negative notices are separate full-width, naturally sized rows. */
 :is(#tab-sell, #tab-buy, #tab-other, #ptab-psell, #ptab-pbuy) > .card > .input-table > tbody > tr.neg-notice-space {
   display: block;
@@ -3726,7 +3776,7 @@ body.is-preview .agency-tax-trigger:focus-visible:not(.agency-tax-quiet-focus) >
 
   <div class="footer">
     本工具僅供試算參考,實際稅額以國稅局核定為準<br>
-    <span id="appVersion">房地合一 · 更新日 2026.12.23C</span>
+    <span id="appVersion">房地合一 · 更新日 2026.12.23D</span>
   </div>
 </div>
 </div><!-- /.app-shell -->
@@ -3833,9 +3883,9 @@ body.is-preview .agency-tax-trigger:focus-visible:not(.agency-tax-quiet-focus) >
   </div>
 </dialog>
 
-<script src="./storage.js?v=2026.12.23C-ui"></script>
-<script src="./precision.js?v=2026.12.23C-ui"></script>
-<script src="./view-state.js?v=2026.12.23C-ui"></script>
+<script src="./storage.js?v=2026.12.23D-ui"></script>
+<script src="./precision.js?v=2026.12.23D-ui"></script>
+<script src="./view-state.js?v=2026.12.23D-ui"></script>
 <script>
 /* Independent per-mode agency-tax preferences. */
 (function (global) {
@@ -7810,7 +7860,13 @@ function shouldDismissKeypad(dx, dy) {
   }
 
   let inputError = null;
+  let costHint = null;
   function clearInputError(){
+    // 第一筆編輯、清除、錯誤、換欄或離開時，先清掉本次開欄的原值提示。
+    if (costHint) {
+      costHint.input.placeholder = costHint.original;
+      costHint = null;
+    }
     if (!inputError) return;
     const {input, placeholder, ariaInvalid, errorFont, timer} = inputError;
     clearTimeout(timer);
@@ -8164,6 +8220,12 @@ function shouldDismissKeypad(dx, dy) {
     // 編輯期間切成 text 才能顯示輸入過程
     input.type = 'text';
     input.value = '';
+    // 無鎖成本欄只暫顯已確認的原值，不放入算式，也不改預設值。
+    if (draftSnapshot.value !== '' && input.matches('.tab-panels .input-table input[placeholder]') &&
+        !input.closest('.lockable-wrap')) {
+      costHint = {input, original: input.placeholder};
+      input.placeholder = draftSnapshot.value;
+    }
     input.classList.add('ck-active');
     // 百分比外框(含 %)整顆一起高亮,避免只框住數字看起來不完整
     const pctWrap = input.closest('.pg-pct-input');
@@ -8931,6 +8993,7 @@ function shouldDismissKeypad(dx, dy) {
       const fromTab = nativeTabIntent && !nativeTabIntent.defaultPrevented;
       clearNativeTabIntent();
       if (suppressFieldFocus) return;
+      if (el.classList.contains('is-locked') && matchMedia('(hover: hover) and (pointer: fine)').matches) return;
       e.target.blur();
       if (fromTab && !kb.classList.contains('show') && canOpenKb(el)) tryOpenField();
     });
@@ -8980,6 +9043,18 @@ function shouldDismissKeypad(dx, dy) {
     const el = document.getElementById(id);
     if (el) bindFieldForKb(el);
   });
+
+  // 原生 placeholder 無法反白。只給四個可切換的鎖定欄補上可複製的提示文字。
+  for (const id of [...LOCKED_DEFAULT_FIELDS.ready, ...LOCKED_DEFAULT_FIELDS.preview]) {
+    const input = document.getElementById(id);
+    const readout = document.createElement('span');
+    readout.className = 'cost-readout';
+    readout.setAttribute('aria-hidden', 'true');
+    input.after(readout);
+    const sync = () => { readout.textContent = input.placeholder; };
+    sync();
+    new MutationObserver(sync).observe(input, {attributes: true, attributeFilter: ['placeholder']});
+  }
 
   // 對動態欄位:每次 DOM 變化掃描一次,新出現就綁
   function scanDynamicFields(){
