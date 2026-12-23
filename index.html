@@ -71,10 +71,10 @@
 })();
 </script>
 <!-- PWA -->
-<link rel="manifest" href="manifest.json?v=2026.12.23B-ui">
-<link rel="icon" type="image/png" sizes="192x192" href="icon-192.png?v=2026.12.23B-ui">
+<link rel="manifest" href="manifest.json?v=2026.12.23C-ui">
+<link rel="icon" type="image/png" sizes="192x192" href="icon-192.png?v=2026.12.23C-ui">
 <!-- iOS -->
-<link rel="apple-touch-icon" href="icon-180.png?v=2026.12.23B-ui">
+<link rel="apple-touch-icon" href="icon-180.png?v=2026.12.23C-ui">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="房地合一">
@@ -1320,6 +1320,9 @@
   /* 成本圖例與表格文字使用箭頭，可操作的鎖頭與輸入框保留手形。 */
   .tab-panels .legend,
   .tab-panels .input-table { cursor: default; }
+  /* 項目名稱、說明及計算結果可拖曳選字，不改鎖頭與輸入框的游標。 */
+  .tab-panels .input-table td:first-child,
+  .tab-panels .input-table .sum-display { cursor: text; }
 
   /* === 可鎖定欄位 === */
   .lockable-wrap {
@@ -3723,7 +3726,7 @@ body.is-preview .agency-tax-trigger:focus-visible:not(.agency-tax-quiet-focus) >
 
   <div class="footer">
     本工具僅供試算參考,實際稅額以國稅局核定為準<br>
-    <span id="appVersion">房地合一 · 更新日 2026.12.23B</span>
+    <span id="appVersion">房地合一 · 更新日 2026.12.23C</span>
   </div>
 </div>
 </div><!-- /.app-shell -->
@@ -3830,9 +3833,9 @@ body.is-preview .agency-tax-trigger:focus-visible:not(.agency-tax-quiet-focus) >
   </div>
 </dialog>
 
-<script src="./storage.js?v=2026.12.23B-ui"></script>
-<script src="./precision.js?v=2026.12.23B-ui"></script>
-<script src="./view-state.js?v=2026.12.23B-ui"></script>
+<script src="./storage.js?v=2026.12.23C-ui"></script>
+<script src="./precision.js?v=2026.12.23C-ui"></script>
+<script src="./view-state.js?v=2026.12.23C-ui"></script>
 <script>
 /* Independent per-mode agency-tax preferences. */
 (function (global) {
