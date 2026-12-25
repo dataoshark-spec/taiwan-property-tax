@@ -71,10 +71,10 @@
 })();
 </script>
 <!-- PWA -->
-<link rel="manifest" href="manifest.json?v=2026.12.26A-ui">
-<link rel="icon" type="image/png" sizes="192x192" href="icon-192.png?v=2026.12.26A-ui">
+<link rel="manifest" href="manifest.json?v=2026.12.26B-ui">
+<link rel="icon" type="image/png" sizes="192x192" href="icon-192.png?v=2026.12.26B-ui">
 <!-- iOS -->
-<link rel="apple-touch-icon" href="icon-180.png?v=2026.12.26A-ui">
+<link rel="apple-touch-icon" href="icon-180.png?v=2026.12.26B-ui">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="房地合一">
@@ -1743,6 +1743,18 @@
     font-variant-numeric: tabular-nums;
     letter-spacing: 1px;
     line-height: 1;
+  }
+  /* 依目前字級補償千分位逗號下緣，只移動金額，不改動文字、字級及卡片高度。 */
+  .profit-banner-main-value.has-group-separator {
+    position: relative;
+    bottom: 0.0625em;
+  }
+  @media (pointer: coarse) {
+    /* 直排字上下等距，合計邊距不變。窄螢幕縮字時減少金額上移幅度。 */
+    .profit-banner-main-label { margin: -0.1em 0; }
+    .profit-banner-main-value.has-group-separator {
+      bottom: clamp(1px, calc(0.125em - 2px), 3px);
+    }
   }
   .profit-banner-main-value.neg {
     color: #E89A9A;
@@ -3796,7 +3808,7 @@ input.original-value-hint::placeholder {
 
   <div class="footer">
     本工具僅供試算參考,實際稅額以國稅局核定為準<br>
-    <span id="appVersion">房地合一 · 更新日 2026.12.26A</span>
+    <span id="appVersion">房地合一 · 更新日 2026.12.26B</span>
   </div>
 </div>
 </div><!-- /.app-shell -->
@@ -3903,9 +3915,9 @@ input.original-value-hint::placeholder {
   </div>
 </dialog>
 
-<script src="./storage.js?v=2026.12.26A-ui"></script>
-<script src="./precision.js?v=2026.12.26A-ui"></script>
-<script src="./view-state.js?v=2026.12.26A-ui"></script>
+<script src="./storage.js?v=2026.12.26B-ui"></script>
+<script src="./precision.js?v=2026.12.26B-ui"></script>
+<script src="./view-state.js?v=2026.12.26B-ui"></script>
 <script>
 /* Independent per-mode agency-tax preferences. */
 (function (global) {
@@ -5211,6 +5223,7 @@ function autoFitBannerNumbers() {
   const fitOne = (el, baseSize, minSize, step, reservePx) => {
     if (!el) return;
     const text = el.textContent || '';
+    el.classList.toggle('has-group-separator', text.includes(','));
     if (!text.trim() || text === '—') {
       el.style.setProperty('font-size', baseSize + 'px', 'important');
       return;
