@@ -71,10 +71,10 @@
 })();
 </script>
 <!-- PWA -->
-<link rel="manifest" href="manifest.json?v=2026.12.23D-ui">
-<link rel="icon" type="image/png" sizes="192x192" href="icon-192.png?v=2026.12.23D-ui">
+<link rel="manifest" href="manifest.json?v=2026.12.26A-ui">
+<link rel="icon" type="image/png" sizes="192x192" href="icon-192.png?v=2026.12.26A-ui">
 <!-- iOS -->
-<link rel="apple-touch-icon" href="icon-180.png?v=2026.12.23D-ui">
+<link rel="apple-touch-icon" href="icon-180.png?v=2026.12.26A-ui">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="房地合一">
@@ -2992,7 +2992,8 @@
     const box=input.closest('.pg-pct-input');
     const note=document.getElementById('loanInputNotice');
     const hasMessage=!!note.textContent;
-    const natural=Math.max(28,Math.ceil(textWidth(input.value,input))+6);
+    const shown=input.classList.contains('original-value-hint') ? input.placeholder : input.value;
+    const natural=Math.max(28,Math.ceil(textWidth(shown,input))+6);
     // Final decimal results may need a slightly wider small box to stay readable.
     const desired=Math.min(draft?260:90,natural);
     row.classList.toggle('loan-input-error',hasMessage);
@@ -3177,8 +3178,27 @@ body.is-preview .agency-tax-trigger:focus-visible:not(.agency-tax-quiet-focus) >
 .agency-tax-input-wrap:focus-within { border-color: var(--agency-accent); }
 #agencyTaxInput { flex: 1; min-width: 0; width: 100%; height: 42px; padding: 0 10px; border: 0; border-radius: 14px 0 0 14px; background: transparent; color: #333; outline: none; font: inherit; font-size: 16px; font-variant-numeric: tabular-nums; box-shadow: none; cursor: pointer; caret-color: transparent; user-select: none; -webkit-user-select: none; touch-action: pan-y; }
 #agencyTaxInput::placeholder { color: #a7ada9; }
+/* 原值只在開欄未編輯時提示。明暗套在提示字色，欄框與底色維持不變。 */
+@property --original-value-ink {
+  syntax: '<color>';
+  inherits: true;
+  initial-value: #828282;
+}
+@keyframes original-value-pulse {
+  0%, 100% { --original-value-ink: #828282; }
+  50% { --original-value-ink: #bcbcbc; }
+}
+input.original-value-hint::placeholder {
+  color: var(--original-value-ink, #828282) !important;
+  opacity: 1;
+}
+@media (prefers-reduced-motion: no-preference) {
+  input.original-value-hint:placeholder-shown {
+    animation: original-value-pulse 1.4s ease-in-out infinite;
+  }
+}
 .agency-tax-input-wrap > span { display: flex; align-items: center; padding-right: 12px; color: #7b827d; font-size: 13px; user-select: none; }
-.agency-tax-input-wrap.is-editing #agencyTaxInput { color: var(--agency-accent); }
+.agency-tax-input-wrap.is-editing #agencyTaxInput { color: #1a1a1a; }
 .agency-tax-help { font-size: 12px; color: #777; line-height: 1.65; margin: 8px 0 0; }
 #agencyTaxError { font-size: 13px; line-height: 1.5; color: #b43333; margin: 8px 0 0; }
 #agencyTaxError:empty { display: none; }
@@ -3776,7 +3796,7 @@ body.is-preview .agency-tax-trigger:focus-visible:not(.agency-tax-quiet-focus) >
 
   <div class="footer">
     本工具僅供試算參考,實際稅額以國稅局核定為準<br>
-    <span id="appVersion">房地合一 · 更新日 2026.12.23D</span>
+    <span id="appVersion">房地合一 · 更新日 2026.12.26A</span>
   </div>
 </div>
 </div><!-- /.app-shell -->
@@ -3883,9 +3903,9 @@ body.is-preview .agency-tax-trigger:focus-visible:not(.agency-tax-quiet-focus) >
   </div>
 </dialog>
 
-<script src="./storage.js?v=2026.12.23D-ui"></script>
-<script src="./precision.js?v=2026.12.23D-ui"></script>
-<script src="./view-state.js?v=2026.12.23D-ui"></script>
+<script src="./storage.js?v=2026.12.26A-ui"></script>
+<script src="./precision.js?v=2026.12.26A-ui"></script>
+<script src="./view-state.js?v=2026.12.26A-ui"></script>
 <script>
 /* Independent per-mode agency-tax preferences. */
 (function (global) {
@@ -5053,7 +5073,8 @@ function autoFitDashNumbers(onlyInput = null) {
         el.style.setProperty('--dash-unit-reserve', reserve + 'px');
       }
     }
-    const text = (el.tagName === 'INPUT' ? el.value : el.textContent) || '';
+    const hinting = isDashInput && el.classList.contains('original-value-hint');
+    const text = hinting ? el.placeholder : (isDashInput ? el.value : el.textContent) || '';
     if (!text || text.trim() === '' || text === '—') {
       el.style.setProperty('font-size', '17px', 'important');
       if (el.id === 'd_profit') alignProfitNumber(el);
@@ -5084,7 +5105,7 @@ function autoFitDashNumbers(onlyInput = null) {
       : el.clientWidth - padL - padR - (el.id === 'd_profit' ? 0 : 14);
     if (available <= 0) return;
     // 完整數值依當下可用寬度縮放；長算式保留原本的最小字級與捲動。
-    const fitWholeValue = isDashInput && (!el.classList.contains('ck-active') ||
+    const fitWholeValue = isDashInput && (hinting || !el.classList.contains('ck-active') ||
       (isUnitCentered && /^-?\d+(?:\.\d*)?$/.test(text)));
     if (fitWholeValue) {
       mirror.style.fontSize = '10px';
@@ -5110,7 +5131,7 @@ function autoFitDashNumbers(onlyInput = null) {
     if (fitWholeValue) {
       mirror.style.fontSize = chosen + 'px';
       if (mirror.offsetWidth > available) chosen = Math.max(1, Math.floor(chosen * Math.max(0, available - 0.5) / mirror.offsetWidth * 10) / 10);
-      if (!isUnitCentered) {
+      if (!isUnitCentered && !hinting) {
         // 其餘欄位沿用原本的整框回正方式。
         mirror.style.fontSize = chosen + 'px';
         const textWidth = mirror.getBoundingClientRect().width;
@@ -7860,12 +7881,26 @@ function shouldDismissKeypad(dx, dy) {
   }
 
   let inputError = null;
-  let costHint = null;
+  let originalHint = null;
+  function showOriginalHint(input, snapshot){
+    // 保留原始欄位與預設值。空白鎖頭欄僅在確實採用預設時才提示該值。
+    let text = snapshot.value;
+    if (text === '' && snapshot.cleared !== '1' && input.closest('.lockable-wrap')) {
+      text = input.placeholder;
+    }
+    if (text === '') return;
+    originalHint = {input, previous: input.getAttribute('placeholder')};
+    input.placeholder = input.closest('.pt-wan-wrap') ? formatPartyWanInputValue(text) : text;
+    input.classList.add('original-value-hint');
+  }
   function clearInputError(){
-    // 第一筆編輯、清除、錯誤、換欄或離開時，先清掉本次開欄的原值提示。
-    if (costHint) {
-      costHint.input.placeholder = costHint.original;
-      costHint = null;
+    // 第一筆編輯、清除、錯誤、換欄或離開時還原欄位原本的提示。
+    if (originalHint) {
+      const {input, previous} = originalHint;
+      input.classList.remove('original-value-hint');
+      if (previous === null) input.removeAttribute('placeholder');
+      else input.placeholder = previous;
+      originalHint = null;
     }
     if (!inputError) return;
     const {input, placeholder, ariaInvalid, errorFont, timer} = inputError;
@@ -8220,12 +8255,7 @@ function shouldDismissKeypad(dx, dy) {
     // 編輯期間切成 text 才能顯示輸入過程
     input.type = 'text';
     input.value = '';
-    // 無鎖成本欄只暫顯已確認的原值，不放入算式，也不改預設值。
-    if (draftSnapshot.value !== '' && input.matches('.tab-panels .input-table input[placeholder]') &&
-        !input.closest('.lockable-wrap')) {
-      costHint = {input, original: input.placeholder};
-      input.placeholder = draftSnapshot.value;
-    }
+    showOriginalHint(input, draftSnapshot);
     input.classList.add('ck-active');
     // 百分比外框(含 %)整顆一起高亮,避免只框住數字看起來不完整
     const pctWrap = input.closest('.pg-pct-input');
@@ -9341,6 +9371,7 @@ function shouldDismissKeypad(dx, dy) {
     editor = null;
     dialogPress = null;
     input.placeholder = '';
+    input.classList.remove('original-value-hint');
     input.setAttribute('aria-expanded', 'false');
     wrap.classList.remove('is-editing');
     dialog.classList.remove('is-editing');
@@ -9406,6 +9437,7 @@ function shouldDismissKeypad(dx, dy) {
     if (!dialog.open || closing || editor) return;
     editor = { before: input.value, text: '', touched: false, originalTop: card.getBoundingClientRect().top - dialog.getBoundingClientRect().top };
     input.placeholder = input.value;
+    input.classList.toggle('original-value-hint', input.value !== '');
     input.value = '';
     showError('');
     keys.classList.toggle('ops-left', document.getElementById('calcKbKeys').classList.contains('ops-left'));
@@ -9446,6 +9478,10 @@ function shouldDismissKeypad(dx, dy) {
   }
   function renderExpression() {
     if (!editor) return;
+    if (input.classList.contains('original-value-hint')) {
+      input.classList.remove('original-value-hint');
+      input.placeholder = '';
+    }
     input.value = editor.text.replace(/\*/g, '×').replace(/\//g, '÷');
     input.scrollLeft = input.scrollWidth;
   }
