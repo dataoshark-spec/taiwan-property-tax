@@ -71,10 +71,10 @@
 })();
 </script>
 <!-- PWA -->
-<link rel="manifest" href="manifest.json?v=2026.12.26I-ui">
-<link rel="icon" type="image/png" sizes="192x192" href="icon-192.png?v=2026.12.26I-ui">
+<link rel="manifest" href="manifest.json?v=2026.12.26J-ui">
+<link rel="icon" type="image/png" sizes="192x192" href="icon-192.png?v=2026.12.26J-ui">
 <!-- iOS -->
-<link rel="apple-touch-icon" href="icon-180.png?v=2026.12.26I-ui">
+<link rel="apple-touch-icon" href="icon-180.png?v=2026.12.26J-ui">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="房地合一">
@@ -1350,7 +1350,7 @@
     padding: 0;
     transition: background 0.15s, border-color 0.15s;
   }
-  .lock-btn:active { transform: scale(0.92); }
+  .lock-btn[data-lock-target]:active > svg { transform: scale(0.92); }
   /* 編輯時由數值欄顯示焦點，平時保留鍵盤導覽提示。 */
   body:has(#calcKb.show) .lock-btn[data-lock-target]:focus-visible {
     outline: none;
@@ -1371,7 +1371,6 @@
     border-color: #BBB !important;
     cursor: default !important; /* 覆蓋永久鎖初始化的行內游標 */
   }
-  .lock-btn.permanent:active { transform: none; }
   .lock-btn svg { width: 14px; height: 14px; }
   /* 鎖定時的 input 視覺 — 鎖定 = 不能輸入,用虛線灰底(跟自動算/純顯示一致)
      選擇器加 .input-table 前綴提高優先級,蓋過 input[readonly] 規則 */
@@ -2570,6 +2569,14 @@
     z-index: 999;
     touch-action: none;
     pointer-events: none;
+  }
+  /* 滑鼠點空白處時加快收合，頁面回位繼續跟隨鍵盤。 */
+  @media (hover: hover) and (pointer: fine) and (prefers-reduced-motion: no-preference) {
+    .calc-kb.ck-mouse-dismiss:not(.show) { transition-duration: 130ms; }
+  }
+  /* 矮視窗收鍵盤時頁首也會回位，事先準備移動圖層。 */
+  @media (hover: hover) and (pointer: fine) and (prefers-reduced-motion: no-preference) and (max-height: 760px) {
+    .sticky-top { will-change: transform; }
   }
   .calc-kb.show {
     transition: none;
@@ -3811,7 +3818,7 @@ input.original-value-hint::placeholder {
 
   <div class="footer">
     本工具僅供試算參考,實際稅額以國稅局核定為準<br>
-    <span id="appVersion">房地合一 · 更新日 2026.12.26I</span>
+    <span id="appVersion">房地合一 · 更新日 2026.12.26J</span>
   </div>
 </div>
 </div><!-- /.app-shell -->
@@ -3919,9 +3926,9 @@ input.original-value-hint::placeholder {
   </div>
 </dialog>
 
-<script src="./storage.js?v=2026.12.26I-ui"></script>
-<script src="./precision.js?v=2026.12.26I-ui"></script>
-<script src="./view-state.js?v=2026.12.26I-ui"></script>
+<script src="./storage.js?v=2026.12.26J-ui"></script>
+<script src="./precision.js?v=2026.12.26J-ui"></script>
+<script src="./view-state.js?v=2026.12.26J-ui"></script>
 <script>
 /* Independent per-mode agency-tax preferences. */
 (function (global) {
@@ -8324,6 +8331,7 @@ function shouldDismissKeypad(dx, dy) {
       keyboardInstallBanner.inert = true;
     }
     kb.inert = false;
+    kb.classList.remove('ck-mouse-dismiss');
     kb.classList.add('show');
     if (!kbWatcher) kbWatcher = watchDismiss(() => cancelKb({ restoreFocus: true }));
     // 頁面底部補上鍵盤高度的空白,讓最底部的欄位也有空間捲到鍵盤上方
@@ -8426,12 +8434,13 @@ function shouldDismissKeypad(dx, dy) {
     if (typeof _kbClearPtr === 'function') _kbClearPtr();
   }
 
-  function closeKb({restoreFocus=false}={}){
+  function closeKb({restoreFocus=false, mouseDismiss=false}={}){
     const noticeRevision = negativeNoticeUI.revision();
     clearNativeTabIntent();
     const focusId = targetInput?.id;
     cancelPendingUnlockOpen();
     if (commitToField() === false) return false;
+    kb.classList.toggle('ck-mouse-dismiss', mouseDismiss);
     clearCkActive();
     backdrop.classList.remove('show');
     startKbCloseMotion();
@@ -8841,7 +8850,7 @@ function shouldDismissKeypad(dx, dy) {
         e.target.closest?.('.ck-bind, .dash-input, .pt-input, .pg-pct-input, .lock-btn[data-lock-target]')) {
       return;
     }
-    closeKb();
+    closeKb({mouseDismiss: e.pointerType === 'mouse' && !e.target.closest?.('button, a, [role="button"]')});
   });
 
   // 實體鍵盤 → 對應軟體鍵盤按鍵(含按下視覺回饋)
