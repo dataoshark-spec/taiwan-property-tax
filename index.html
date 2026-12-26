@@ -71,10 +71,10 @@
 })();
 </script>
 <!-- PWA -->
-<link rel="manifest" href="manifest.json?v=2026.12.26G-ui">
-<link rel="icon" type="image/png" sizes="192x192" href="icon-192.png?v=2026.12.26G-ui">
+<link rel="manifest" href="manifest.json?v=2026.12.26H-ui">
+<link rel="icon" type="image/png" sizes="192x192" href="icon-192.png?v=2026.12.26H-ui">
 <!-- iOS -->
-<link rel="apple-touch-icon" href="icon-180.png?v=2026.12.26G-ui">
+<link rel="apple-touch-icon" href="icon-180.png?v=2026.12.26H-ui">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="房地合一">
@@ -949,6 +949,11 @@
     transform: translate(-50%, -50%) scale(1);
     opacity: 1;
     pointer-events: auto;
+  }
+  /* 桌機第一幀就用最終尺寸置中，文字和遮罩一起淡入。 */
+  @media (hover: hover) and (pointer: fine) {
+    .rate-sheet, .rate-sheet.show { transform: translate(-50%, -50%); }
+    .rate-sheet.show, .rate-sheet-mask.show { transition: opacity .15s ease; }
   }
   @media (prefers-reduced-motion: reduce) {
     .rate-sheet.show, .rate-sheet-mask.show { transition: none; }
@@ -3805,7 +3810,7 @@ input.original-value-hint::placeholder {
 
   <div class="footer">
     本工具僅供試算參考,實際稅額以國稅局核定為準<br>
-    <span id="appVersion">房地合一 · 更新日 2026.12.26G</span>
+    <span id="appVersion">房地合一 · 更新日 2026.12.26H</span>
   </div>
 </div>
 </div><!-- /.app-shell -->
@@ -3913,9 +3918,9 @@ input.original-value-hint::placeholder {
   </div>
 </dialog>
 
-<script src="./storage.js?v=2026.12.26G-ui"></script>
-<script src="./precision.js?v=2026.12.26G-ui"></script>
-<script src="./view-state.js?v=2026.12.26G-ui"></script>
+<script src="./storage.js?v=2026.12.26H-ui"></script>
+<script src="./precision.js?v=2026.12.26H-ui"></script>
+<script src="./view-state.js?v=2026.12.26H-ui"></script>
 <script>
 /* Independent per-mode agency-tax preferences. */
 (function (global) {
@@ -6354,6 +6359,9 @@ function watchDismiss(callback) {
     // The existing document click-capture guard validates drafts before this.
     const wasOpen = sheet.classList.contains('show');
     if (!wasOpen) {
+      if (window.matchMedia('(hover: hover) and (pointer: fine)').matches) {
+        window.__finishKbForRateSheet?.();
+      }
       sheetWatcher = watchDismiss(close);
       returnFocus = origin || (isPreview() ? $('pRateOpenBtn') : $('rateOpenBtn'));
       shellWasInert = appShell ? appShell.inert : false;
@@ -8094,7 +8102,7 @@ function shouldDismissKeypad(dx, dy) {
   window.__ensureCalcFieldVisible = scrollIntoView;
 
   // 留白與必要的頁面回位跟隨鍵盤實際的 CSS 動畫進度，不在收完後才跳回。
-  let kbCloseFrame = null;
+  let kbCloseFrame = null, kbCloseStep = null;
   let kbCloseGeneration = 0;
   let kbClosePending = null, kbCloseResumeTimer = null, kbCloseResumeFrame = null;
   const kbHeldNavPointers = new Map();
@@ -8158,9 +8166,24 @@ function shouldDismissKeypad(dx, dy) {
     if (kbCloseResumeFrame !== null) cancelAnimationFrame(kbCloseResumeFrame);
     kbCloseResumeTimer = kbCloseResumeFrame = kbClosePending = null;
     if (kbCloseFrame !== null) cancelAnimationFrame(kbCloseFrame);
-    kbCloseFrame = null;
+    kbCloseFrame = kbCloseStep = null;
     stickyHeader.style.removeProperty("transform");
   }
+  // 只在桌機開啟級距前收尾。沿用同一個回位步驟，保留矮視窗的頁首避讓及使用者捲動。
+  window.__finishKbForRateSheet = function(){
+    const step = kbClosePending || kbCloseStep;
+    if (!step || kb.classList.contains('show') || hasHeldCalcNav()) return;
+    const transition = kb.style.getPropertyValue('transition');
+    const priority = kb.style.getPropertyPriority('transition');
+    kb.style.setProperty('transition', 'none', 'important');
+    try {
+      step(); // 量到已收合的鍵盤，直接套用原本最後一幀的位置。
+    } finally {
+      cancelKbCloseMotion();
+      if (transition) kb.style.setProperty('transition', transition, priority);
+      else kb.style.removeProperty('transition');
+    }
+  };
   let kbWatcher = null;
   function startKbCloseMotion(){
     kbWatcher?.destroy();
@@ -8232,8 +8255,10 @@ function shouldDismissKeypad(dx, dy) {
       if(finished) stickyHeader.style.removeProperty('transform');
       else if(headerShift) stickyHeader.style.transform = 'translateY('+(headerShift*(1-progress))+'px)';
       lastY = window.scrollY;
-      kbCloseFrame = finished ? null : requestAnimationFrame(frame);
+      if (finished) kbCloseStep = null;
+    kbCloseFrame = finished ? null : requestAnimationFrame(frame);
     }
+    kbCloseStep = frame;
     kbCloseFrame = requestAnimationFrame(frame);
     }
     if (hasHeldCalcNav()) {
