@@ -71,10 +71,10 @@
 })();
 </script>
 <!-- PWA -->
-<link rel="manifest" href="manifest.json?v=2026.12.26D-ui">
-<link rel="icon" type="image/png" sizes="192x192" href="icon-192.png?v=2026.12.26D-ui">
+<link rel="manifest" href="manifest.json?v=2026.12.26E-ui">
+<link rel="icon" type="image/png" sizes="192x192" href="icon-192.png?v=2026.12.26E-ui">
 <!-- iOS -->
-<link rel="apple-touch-icon" href="icon-180.png?v=2026.12.26D-ui">
+<link rel="apple-touch-icon" href="icon-180.png?v=2026.12.26E-ui">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="房地合一">
@@ -2579,26 +2579,27 @@
     width: 38px; height: 4px; border-radius: 2px;
     background: #C8C7C0; margin: 2px auto 8px;
   }
-  /* 數字鍵盤作用中的欄位:模擬瀏覽器原生 :focus 樣式(因為我們把欄位 blur 掉,
-     原生 focus 觸發不到 → 用 ck-active class 手動套上一樣的 background + box-shadow) */
-  /* 計算機編輯中的欄位:明顯高亮,方便 Tab 切換時辨識 */
+  /* 編輯框畫在欄位內，保留原本的寬高、文字空間和鎖頭間距。 */
+  body.is-preview { --ck-edit-frame: #1A3A5C; }
+  .dash-input.ck-bind.ck-active,
+  .input-table input.ck-active:not([readonly].is-locked),
+  .pt-input.ck-active:not(.pt-input-pct),
+  .pg-pct-input.ck-active:not(.loan-input-flash) {
+    border-color: transparent !important;
+    box-shadow: none !important;
+    outline: 2px solid var(--ck-edit-frame, #0F6E56);
+    outline-offset: -2px;
+  }
   .dash-input.ck-active {
     background: #FFF6D6 !important;
-    box-shadow: 0 0 0 3px rgba(255,213,138,0.95), 0 0 0 6px rgba(15,110,86,0.28) !important;
-    outline: 2px solid #0F6E56;
-    outline-offset: 0;
     position: relative;
     z-index: 2;
   }
   .input-table input.ck-active:not([readonly].is-locked),
   .pt-input.ck-active:not(.pt-input-pct) {
-    border-color: #0F6E56 !important;
     background: #FFF6D6 !important;
-    box-shadow: 0 0 0 3px rgba(15,110,86,0.28) !important;
-    outline: 2px solid #0F6E56;
-    outline-offset: 0;
   }
-  /* 貸款成數「數字+%」:高亮整顆盒子;父層 overflow 放開避免只剩左右兩道邊 */
+  /* 貸款成數只框住含百分號的外盒，錯誤提示沿用原本的警示樣式。 */
   .pg-label:has(.ck-active),
   .pg-row:has(.ck-active) {
     overflow: visible;
@@ -2606,33 +2607,16 @@
   .pg-pct-input.ck-active:not(.loan-input-flash) {
     background: #FFF6D6 !important;
     color: #1F2F2A !important;
-    border: 1.5px solid #0F6E56 !important;
-    /* 與上方 dash-input.ck-active 同一套金黃+綠光暈 */
-    box-shadow: 0 0 0 3px rgba(255,213,138,0.95), 0 0 0 6px rgba(15,110,86,0.28) !important;
-    outline: none;
     position: relative;
     z-index: 5;
   }
+  .pg-pct-input.ck-active:has(> .ck-input-error) { --ck-edit-frame: #bd3636; }
   .pg-pct-input.ck-active .pt-input-pct {
     outline: none !important;
     box-shadow: none !important;
     background: transparent !important;
     border: none !important;
     color: inherit !important;
-  }
-  body.is-preview .dash-input.ck-active {
-    outline-color: #1A3A5C;
-    box-shadow: 0 0 0 3px rgba(255,213,138,0.95), 0 0 0 6px rgba(26,58,92,0.28) !important;
-  }
-  body.is-preview .input-table input.ck-active:not([readonly].is-locked),
-  body.is-preview .pt-input.ck-active:not(.pt-input-pct) {
-    border-color: #1A3A5C !important;
-    box-shadow: 0 0 0 3px rgba(26,58,92,0.28) !important;
-    outline-color: #1A3A5C;
-  }
-  body.is-preview .pg-pct-input.ck-active {
-    border-color: #1A3A5C !important;
-    box-shadow: 0 0 0 3px rgba(255,213,138,0.95), 0 0 0 6px rgba(26,58,92,0.28) !important;
   }
 
   .calc-kb-keys {
@@ -3815,7 +3799,7 @@ input.original-value-hint::placeholder {
 
   <div class="footer">
     本工具僅供試算參考,實際稅額以國稅局核定為準<br>
-    <span id="appVersion">房地合一 · 更新日 2026.12.26D</span>
+    <span id="appVersion">房地合一 · 更新日 2026.12.26E</span>
   </div>
 </div>
 </div><!-- /.app-shell -->
@@ -3922,9 +3906,9 @@ input.original-value-hint::placeholder {
   </div>
 </dialog>
 
-<script src="./storage.js?v=2026.12.26D-ui"></script>
-<script src="./precision.js?v=2026.12.26D-ui"></script>
-<script src="./view-state.js?v=2026.12.26D-ui"></script>
+<script src="./storage.js?v=2026.12.26E-ui"></script>
+<script src="./precision.js?v=2026.12.26E-ui"></script>
+<script src="./view-state.js?v=2026.12.26E-ui"></script>
 <script>
 /* Independent per-mode agency-tax preferences. */
 (function (global) {
