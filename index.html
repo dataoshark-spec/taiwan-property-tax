@@ -71,10 +71,10 @@
 })();
 </script>
 <!-- PWA -->
-<link rel="manifest" href="manifest.json?v=2026.12.26J-ui">
-<link rel="icon" type="image/png" sizes="192x192" href="icon-192.png?v=2026.12.26J-ui">
+<link rel="manifest" href="manifest.json?v=2026.12.26K-ui">
+<link rel="icon" type="image/png" sizes="192x192" href="icon-192.png?v=2026.12.26K-ui">
 <!-- iOS -->
-<link rel="apple-touch-icon" href="icon-180.png?v=2026.12.26J-ui">
+<link rel="apple-touch-icon" href="icon-180.png?v=2026.12.26K-ui">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="房地合一">
@@ -3818,7 +3818,7 @@ input.original-value-hint::placeholder {
 
   <div class="footer">
     本工具僅供試算參考,實際稅額以國稅局核定為準<br>
-    <span id="appVersion">房地合一 · 更新日 2026.12.26J</span>
+    <span id="appVersion">房地合一 · 更新日 2026.12.26K</span>
   </div>
 </div>
 </div><!-- /.app-shell -->
@@ -3926,9 +3926,9 @@ input.original-value-hint::placeholder {
   </div>
 </dialog>
 
-<script src="./storage.js?v=2026.12.26J-ui"></script>
-<script src="./precision.js?v=2026.12.26J-ui"></script>
-<script src="./view-state.js?v=2026.12.26J-ui"></script>
+<script src="./storage.js?v=2026.12.26K-ui"></script>
+<script src="./precision.js?v=2026.12.26K-ui"></script>
+<script src="./view-state.js?v=2026.12.26K-ui"></script>
 <script>
 /* Independent per-mode agency-tax preferences. */
 (function (global) {
@@ -8289,6 +8289,15 @@ function shouldDismissKeypad(dx, dy) {
     cancelPendingUnlockOpen();
     cancelKbCloseMotion();
     if (targetInput === input && kb.classList.contains('show')) {
+      // 重選同欄只清掉錯式提示，保留「按 C 重填」的保護。
+      if (inputError?.input === input && !inputError.blockDraft) {
+        clearInputError();
+        // 暫時隱藏成本欄的 0 等提示，沿用原有的輸入、換欄與取消還原流程。
+        if (input.placeholder) {
+          originalHint = {input, previous: input.placeholder};
+          input.removeAttribute('placeholder');
+        }
+      }
       setReselect(false);
       return;
     }
