@@ -71,10 +71,10 @@
 })();
 </script>
 <!-- PWA -->
-<link rel="manifest" href="manifest.json?v=2026.12.26F-ui">
-<link rel="icon" type="image/png" sizes="192x192" href="icon-192.png?v=2026.12.26F-ui">
+<link rel="manifest" href="manifest.json?v=2026.12.26G-ui">
+<link rel="icon" type="image/png" sizes="192x192" href="icon-192.png?v=2026.12.26G-ui">
 <!-- iOS -->
-<link rel="apple-touch-icon" href="icon-180.png?v=2026.12.26F-ui">
+<link rel="apple-touch-icon" href="icon-180.png?v=2026.12.26G-ui">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="房地合一">
@@ -2575,6 +2575,12 @@
     .calc-kb { transition: none; }
   }
 
+  #calcKb[data-reselect] .ck-key { opacity: .34; }
+  #calcKb .ck-reselect-note {
+    position: absolute; z-index: 1; top: 44%; left: 50%; transform: translate(-50%,-50%);
+    padding: 8px 14px; border-radius: 9px; background: var(--kb-accent); color: white;
+    font-size: 14px; font-weight: 600; white-space: nowrap; pointer-events: none;
+  }
   .calc-kb-grip {
     width: 38px; height: 4px; border-radius: 2px;
     background: #C8C7C0; margin: 2px auto 8px;
@@ -3799,7 +3805,7 @@ input.original-value-hint::placeholder {
 
   <div class="footer">
     本工具僅供試算參考,實際稅額以國稅局核定為準<br>
-    <span id="appVersion">房地合一 · 更新日 2026.12.26F</span>
+    <span id="appVersion">房地合一 · 更新日 2026.12.26G</span>
   </div>
 </div>
 </div><!-- /.app-shell -->
@@ -3811,6 +3817,7 @@ input.original-value-hint::placeholder {
 <div class="calc-kb-backdrop" id="calcKbBackdrop"></div>
 <div class="calc-kb" id="calcKb" inert>
   <div class="calc-kb-grip"></div>
+  <span class="ck-reselect-note" role="status" hidden>請重新點選欄位再輸入</span>
   <div class="calc-kb-keys" id="calcKbKeys">
     <button type="button" class="ck-key ck-fn ck-c"   data-k="C">C</button>
     <button type="button" class="ck-key ck-fn ck-bk"  data-k="back">⌫</button>
@@ -3906,9 +3913,9 @@ input.original-value-hint::placeholder {
   </div>
 </dialog>
 
-<script src="./storage.js?v=2026.12.26F-ui"></script>
-<script src="./precision.js?v=2026.12.26F-ui"></script>
-<script src="./view-state.js?v=2026.12.26F-ui"></script>
+<script src="./storage.js?v=2026.12.26G-ui"></script>
+<script src="./precision.js?v=2026.12.26G-ui"></script>
+<script src="./view-state.js?v=2026.12.26G-ui"></script>
 <script>
 /* Independent per-mode agency-tax preferences. */
 (function (global) {
@@ -7808,6 +7815,24 @@ function shouldDismissKeypad(dx, dy) {
 
   let draftSnapshot = null;
   let draftCommitted = false;
+  // 驗證失敗後不猜測下一筆要填在哪一欄。保留原警示和草稿，直到明確重選。
+  const reselectNote = kb.querySelector('.ck-reselect-note');
+  function setReselect(required) {
+    if (required === !reselectNote.hidden) return;
+    reselectNote.hidden = !required;
+    kb.toggleAttribute('data-reselect', required);
+    kb.querySelectorAll('.ck-key').forEach(key => {
+      if (required) key.setAttribute('aria-disabled', 'true');
+      else key.removeAttribute('aria-disabled');
+    });
+    cancelPendingUnlockOpen();
+    resetKbGestureState();
+    clearPressed();
+  }
+  function pauseInput() {
+    setReselect(true);
+    return false;
+  }
   let nativeTabIntent = null, nativeTabReset = null;
   let suppressFieldFocus = 0;
   function clearNativeTabIntent(){
@@ -8230,7 +8255,10 @@ function shouldDismissKeypad(dx, dy) {
     clearNativeTabIntent();
     cancelPendingUnlockOpen();
     cancelKbCloseMotion();
-    if (targetInput === input && kb.classList.contains('show')) return;
+    if (targetInput === input && kb.classList.contains('show')) {
+      setReselect(false);
+      return;
+    }
     // 所有入口都遵守換欄前提交，包含解鎖與動態節點重建後的開欄。
     if (targetInput && kb.classList.contains('show') && !draftCommitted) {
       const nextId = input.id;
@@ -8246,6 +8274,7 @@ function shouldDismissKeypad(dx, dy) {
       el.classList.remove('ck-active');
       refreshDashInputFont(el);
     });
+    setReselect(false);
     targetInput = input;
     // 記住原本的 type 與原值(若使用者沒輸入就關閉,要還原原值)
     if (!input.dataset.ckOrigType) input.dataset.ckOrigType = input.type || 'text';
@@ -8319,7 +8348,7 @@ function shouldDismissKeypad(dx, dy) {
   // 把目前 expr 算好寫回欄位,並觸發計算流程
   function commitToField(){
     if (!targetInput) return;
-    if (inputError?.blockDraft) return false;
+    if (inputError?.blockDraft) return pauseInput();
     deselectDraft();
     let finalVal;
     if (expr.trim() === '') {
@@ -8329,7 +8358,7 @@ function shouldDismissKeypad(dx, dy) {
     } else {
       const precise = evaluatePreciseInput();
       const v = precise ? (precise.ok ? precise.number : null) : evalExpr(expr);
-      if (!moneyResultIsValid(v, precise) || !loanResultIsValid(v)) return false;
+      if (!moneyResultIsValid(v, precise) || !loanResultIsValid(v)) return pauseInput();
       finalVal = precise ? precise.text : ((v !== null) ? fmtNum(v) : '');
     }
     if (finalVal !== '' && Number(finalVal) < 0 && targetInput.id !== 'd_target' && targetInput.id !== 'p_target') {
@@ -8354,6 +8383,7 @@ function shouldDismissKeypad(dx, dy) {
   }
 
   function clearCkActive(){
+    setReselect(false);
     window.__fitLoanInput(false);
     document.querySelectorAll('.ck-active').forEach(el => el.classList.remove('ck-active'));
     refreshPartyWanDisplays();
@@ -8363,6 +8393,7 @@ function shouldDismissKeypad(dx, dy) {
   let _kbTouchMoved = false;
   function resetKbGestureState(){
     ++_kbEditEpoch;
+    clearPhysPressed();
     _kbClearResidualClick();
     kb._ignoreClick = false;
     _kbTouchMoved = false;
@@ -8468,6 +8499,7 @@ function shouldDismissKeypad(dx, dy) {
   function pressKey(k){
     if (!kb.classList.contains('show')) return;
     if (k === '' || k == null) return;
+    if (!reselectNote.hidden && k !== 'done') return;
     cancelPendingUnlockOpen();
     if (k === 'swap'){ toggleOps(); return; }   // 運算鍵左右切換(不算編輯內容)
     if (k === 'done'){ closeKb({restoreFocus:true}); return; }      // 完成(不算編輯內容)
@@ -8487,7 +8519,7 @@ function shouldDismissKeypad(dx, dy) {
     else if (k === '='){
       const precise = evaluatePreciseInput();
       const v = precise ? (precise.ok ? precise.number : null) : evalExpr(expr);
-      if (!moneyResultIsValid(v, precise) || !loanResultIsValid(v)) return;
+      if (!moneyResultIsValid(v, precise) || !loanResultIsValid(v)) return pauseInput();
       if (v !== null) expr = precise ? precise.text : fmtNum(v);
     }
     else if (k === '.'){
@@ -8779,7 +8811,8 @@ function shouldDismissKeypad(dx, dy) {
     if (_kbTouchMoved) { _kbTouchMoved = false; return; }
     if (kb.contains(e.target)) return;
     // 點另一個可輸入欄 → 只換欄、不關閉(一次點擊即可)
-    if (e.target.closest && e.target.closest('.ck-bind, .dash-input, .pt-input, .dash-input-wrap, .pg-pct-input, .lockable-wrap')) {
+    if (e.target.closest?.(readOnlyHit) ||
+        e.target.closest?.('.ck-bind, .dash-input, .pt-input, .pg-pct-input, .lock-btn[data-lock-target]')) {
       return;
     }
     closeKb();
@@ -8822,6 +8855,7 @@ function shouldDismissKeypad(dx, dy) {
     if (!kb.classList.contains('show') || !targetInput || event.defaultPrevented) return;
     event.preventDefault();
     event.stopPropagation();
+    if (!reselectNote.hidden) return;
     const text = calcPasteText(event);
     if (text === null) { rejectInvalidInput(true); return; }
     cancelPendingUnlockOpen();
@@ -8840,6 +8874,16 @@ function shouldDismissKeypad(dx, dy) {
       return;
     }
     if (!kb.classList.contains('show')) return;
+    if (!reselectNote.hidden && !['Escape','Enter','Tab'].includes(e.key)) {
+      if (!e.ctrlKey && !e.metaKey && !e.altKey) e.preventDefault();
+      return;
+    }
+    // 實體鍵跨欄不沿用上一欄的長按連發。
+    if (e.repeat && ((e.key === 'Tab' && !reselectNote.hidden) ||
+        (mapPhysicalKey(e)?.action === 'press' && !physPressed.has(e.code || e.key)))) {
+      e.preventDefault();
+      return;
+    }
     // Tab / Shift+Tab:改綁下一格,避免只動瀏覽器焦點、輸入仍寫入舊欄位
     if (e.key === 'Tab' && typeof switchKbField === 'function') {
       e.preventDefault();
@@ -9014,6 +9058,41 @@ function shouldDismissKeypad(dx, dy) {
     }
   };
 
+  // 觸控只接受最後按下的欄位。前一指晚放、滑動或取消皆不能重新指定輸入目標。
+  let fieldPress = null;
+  document.addEventListener('pointerdown', () => { fieldPress = null; }, true);
+  document.addEventListener('pointercancel', e => {
+    if (fieldPress?.id === e.pointerId) fieldPress = null;
+  }, true);
+  window.addEventListener('blur', () => { fieldPress = null; });
+  function bindKbTap(area, activate){
+    area.addEventListener('pointerdown', e => {
+      // 滑鼠和觸控筆只走 click，避免放開後再補一次換欄。
+      if (e.pointerType !== 'touch' || e.button !== 0) return;
+      fieldPress = {id:e.pointerId, area, x:e.clientX, y:e.clientY};
+    });
+    area.addEventListener('pointermove', e => {
+      if (fieldPress?.id !== e.pointerId) return;
+      if (Math.abs(e.clientX-fieldPress.x) > 10 || Math.abs(e.clientY-fieldPress.y) > 10)
+        fieldPress = null;
+    });
+    area.addEventListener('pointerup', e => {
+      if (e.pointerType !== 'touch') return;
+      // 包括已失效的舊手勢，避免瀏覽器補出的 click 再觸發一次。
+      rememberTouchClick(e, area);
+      const p = fieldPress;
+      if (!p || p.id !== e.pointerId || p.area !== area) return;
+      fieldPress = null;
+      if (Math.abs(e.clientX-p.x) <= 10 && Math.abs(e.clientY-p.y) <= 10) activate();
+    });
+    area.addEventListener('click', activate);
+  }
+  const readOnlyHit = '.input-table input[readonly]:not(.ck-bind), .cost-readout, .lock-btn.permanent, .sum-display, .dash-display.profit';
+  function finishAtReadOnly(){
+    cancelPendingUnlockOpen();
+    if (kb.classList.contains('show')) closeKb();
+  }
+
   // 共用的「綁欄位」邏輯(設 inputmode、cursor、focus→blur、click)
   function bindFieldForKb(el){
     if (!el || el.dataset.ckBound === '1') return;   // 防重複綁定
@@ -9034,45 +9113,13 @@ function shouldDismissKeypad(dx, dy) {
       e.target.blur();
       if (fromTab && !kb.classList.contains('show') && canOpenKb(el)) tryOpenField();
     });
-    // 用 pointerup 開鍵盤:收起後若殘留 click 被吃掉,快速點欄位仍有反應
-    let fieldPtr = null;
-    let lastOpenAt = 0;
     function tryOpenField(){
+      if (el.classList.contains('is-locked')) return finishAtReadOnly();
       if (!canOpenKb(el)) return;
-      const now = Date.now();
-      if (now - lastOpenAt < 300 && kb.classList.contains('show') && targetInput === el) return;
-      lastOpenAt = now;
-      if (kb.classList.contains('show') && targetInput && targetInput !== el) {
-        const nextId = el.id;
-        if (commitToField() === false) return;
-        const nextEl = document.getElementById(nextId);
-        if (nextEl && canOpenKb(nextEl)) openKb(nextEl);
-        return;
-      }
       openKb(el);
     }
-    el.addEventListener('pointerdown', (e) => {
-      if (e.pointerType === 'mouse' && e.button !== 0) return;
-      fieldPtr = { id: e.pointerId, x: e.clientX, y: e.clientY, moved: false };
-    });
-    el.addEventListener('pointermove', (e) => {
-      if (!fieldPtr || e.pointerId !== fieldPtr.id) return;
-      if (Math.abs(e.clientX - fieldPtr.x) > 10 || Math.abs(e.clientY - fieldPtr.y) > 10) {
-        fieldPtr.moved = true;
-      }
-    });
-    el.addEventListener('pointerup', (e) => {
-      if (!fieldPtr || e.pointerId !== fieldPtr.id) return;
-      const moved = fieldPtr.moved;
-      fieldPtr = null;
-      if (moved) return;
-      // 滑鼠仍交給 click,避免和系統行為重複
-      if (e.pointerType === 'mouse') return;
-      // 同次觸控已在放開時開欄；定位或重繪後補送的 click 不得當成點外面。
-      if (e.pointerType === 'touch' && canOpenKb(el)) rememberTouchClick(e, el);
-      tryOpenField();
-    });
-    el.addEventListener('click', () => { tryOpenField(); });
+    // 貸款成數的數字、百分號與框內留白共用同一個輸入目標。
+    bindKbTap(el.closest('.pg-pct-input') || el, tryOpenField);
   }
 
   // 對固定 ID 的欄位先綁
@@ -9092,6 +9139,8 @@ function shouldDismissKeypad(dx, dy) {
     sync();
     new MutationObserver(sync).observe(input, {attributes: true, attributeFilter: ['placeholder']});
   }
+
+  document.querySelectorAll(readOnlyHit).forEach(area => bindKbTap(area, finishAtReadOnly));
 
   // 對動態欄位:每次 DOM 變化掃描一次,新出現就綁
   function scanDynamicFields(){
