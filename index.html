@@ -71,10 +71,10 @@
 })();
 </script>
 <!-- PWA -->
-<link rel="manifest" href="manifest.json?v=2026.12.26E-ui">
-<link rel="icon" type="image/png" sizes="192x192" href="icon-192.png?v=2026.12.26E-ui">
+<link rel="manifest" href="manifest.json?v=2026.12.26F-ui">
+<link rel="icon" type="image/png" sizes="192x192" href="icon-192.png?v=2026.12.26F-ui">
 <!-- iOS -->
-<link rel="apple-touch-icon" href="icon-180.png?v=2026.12.26E-ui">
+<link rel="apple-touch-icon" href="icon-180.png?v=2026.12.26F-ui">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="房地合一">
@@ -3799,7 +3799,7 @@ input.original-value-hint::placeholder {
 
   <div class="footer">
     本工具僅供試算參考,實際稅額以國稅局核定為準<br>
-    <span id="appVersion">房地合一 · 更新日 2026.12.26E</span>
+    <span id="appVersion">房地合一 · 更新日 2026.12.26F</span>
   </div>
 </div>
 </div><!-- /.app-shell -->
@@ -3906,9 +3906,9 @@ input.original-value-hint::placeholder {
   </div>
 </dialog>
 
-<script src="./storage.js?v=2026.12.26E-ui"></script>
-<script src="./precision.js?v=2026.12.26E-ui"></script>
-<script src="./view-state.js?v=2026.12.26E-ui"></script>
+<script src="./storage.js?v=2026.12.26F-ui"></script>
+<script src="./precision.js?v=2026.12.26F-ui"></script>
+<script src="./view-state.js?v=2026.12.26F-ui"></script>
 <script>
 /* Independent per-mode agency-tax preferences. */
 (function (global) {
@@ -8668,6 +8668,10 @@ function shouldDismissKeypad(dx, dy) {
       clearPressed(); // 滑動中絕不顯示按鍵壓下
     }
   });
+  // 鍵盤內的單指滑動由上方手勢處理，避免瀏覽器的滑動慣性吃掉下一次點按。
+  kb.addEventListener('touchmove', e => {
+    if (_kbPtr && e.cancelable && e.touches.length === 1) e.preventDefault();
+  }, { passive: false });
   let _kbResidualClickCleanup = null;
   function _kbClearResidualClick(){
     if (_kbResidualClickCleanup) _kbResidualClickCleanup();
