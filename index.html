@@ -71,10 +71,10 @@
 })();
 </script>
 <!-- PWA -->
-<link rel="manifest" href="manifest.json?v=2026.12.26C-ui">
-<link rel="icon" type="image/png" sizes="192x192" href="icon-192.png?v=2026.12.26C-ui">
+<link rel="manifest" href="manifest.json?v=2026.12.26D-ui">
+<link rel="icon" type="image/png" sizes="192x192" href="icon-192.png?v=2026.12.26D-ui">
 <!-- iOS -->
-<link rel="apple-touch-icon" href="icon-180.png?v=2026.12.26C-ui">
+<link rel="apple-touch-icon" href="icon-180.png?v=2026.12.26D-ui">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="房地合一">
@@ -1733,8 +1733,8 @@
     writing-mode: vertical-rl;
     line-height: 1.4;
     letter-spacing: 0;
-    /* 直排字與數字的可見中心對齊，上下邊距合計維持 -0.2em，長金額縮字時卡片不變高。 */
-    margin: -0.075em 0 -0.125em;
+    /* 直排兩字上下等距，維持長金額縮字時的卡片高度。 */
+    margin: -0.1em 0;
   }
   .profit-banner-main-value {
     font-size: 44px;
@@ -1744,16 +1744,23 @@
     letter-spacing: 1px;
     line-height: 1;
   }
-  /* 依目前字級補償千分位逗號下緣，只移動金額，不改動文字、字級及卡片高度。 */
-  .profit-banner-main-value.has-group-separator {
-    position: relative;
-    bottom: 0.0625em;
+  @supports (text-box-trim: trim-start) and (text-box-edge: cap alphabetic) and (padding-block-start: 1cap) {
+    .profit-banner-main-value {
+      /* 保留原來的一行高度，以數字字身對齊，逗號下緣不影響基線。 */
+      box-sizing: border-box;
+      block-size: 1em;
+      text-box-trim: trim-start;
+      text-box-edge: cap alphabetic;
+      padding-block-start: calc((1em - 1cap) / 2);
+    }
   }
-  @media (pointer: coarse) {
-    /* 直排字上下等距，合計邊距不變。窄螢幕縮字時減少金額上移幅度。 */
-    .profit-banner-main-label { margin: -0.1em 0; }
-    .profit-banner-main-value.has-group-separator {
-      bottom: clamp(1px, calc(0.125em - 2px), 3px);
+  @supports not ((text-box-trim: trim-start) and (text-box-edge: cap alphabetic) and (padding-block-start: 1cap)) {
+    /* 舊版觸控瀏覽器沿用原有金額位置，零與其他金額一致。 */
+    @media (pointer: coarse) {
+      .profit-banner-main-value {
+        position: relative;
+        bottom: clamp(1px, calc(0.125em - 2px), 3px);
+      }
     }
   }
   .profit-banner-main-value.neg {
@@ -3808,7 +3815,7 @@ input.original-value-hint::placeholder {
 
   <div class="footer">
     本工具僅供試算參考,實際稅額以國稅局核定為準<br>
-    <span id="appVersion">房地合一 · 更新日 2026.12.26C</span>
+    <span id="appVersion">房地合一 · 更新日 2026.12.26D</span>
   </div>
 </div>
 </div><!-- /.app-shell -->
@@ -3915,9 +3922,9 @@ input.original-value-hint::placeholder {
   </div>
 </dialog>
 
-<script src="./storage.js?v=2026.12.26C-ui"></script>
-<script src="./precision.js?v=2026.12.26C-ui"></script>
-<script src="./view-state.js?v=2026.12.26C-ui"></script>
+<script src="./storage.js?v=2026.12.26D-ui"></script>
+<script src="./precision.js?v=2026.12.26D-ui"></script>
+<script src="./view-state.js?v=2026.12.26D-ui"></script>
 <script>
 /* Independent per-mode agency-tax preferences. */
 (function (global) {
@@ -5223,7 +5230,6 @@ function autoFitBannerNumbers() {
   const fitOne = (el, baseSize, minSize, step, reservePx) => {
     if (!el) return;
     const text = el.textContent || '';
-    el.classList.toggle('has-group-separator', text.includes(','));
     if (!text.trim() || text === '—') {
       el.style.setProperty('font-size', baseSize + 'px', 'important');
       return;
